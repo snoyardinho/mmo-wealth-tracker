@@ -21,6 +21,7 @@ from .stitch import key_for, stitch
 
 ROOT = Path(__file__).resolve().parent.parent
 CACHE = ROOT / ".cache" / "raw"
+DATA = ROOT / "data"
 
 
 def _cache_key(adapter_game: str, image: Path, model: str, effort: str) -> str:
@@ -78,6 +79,63 @@ def reading_prompt(adapter: Adapter) -> str:
 
 def cmd_prompt(args: argparse.Namespace) -> int:
     print(reading_prompt(load_adapter(args.game)))
+    return 0
+
+
+def _ledger(args: argparse.Namespace):
+    from .ledger import Ledger
+    return Ledger(Path(args.data))
+
+
+def cmd_import(args: argparse.Namespace) -> int:
+    ledger = _ledger(args)
+    for name in args.images:
+        image = Path(name)
+        h, new = ledger.add_screenshot(args.game, image.read_bytes(), image.name, args.captured_at)
+        side = sidecar_path(image)
+        if new and side.exists():  # a reading made earlier travels with the image
+            data = json.loads(side.read_text())
+            ledger.save_reading(h, data["screen"], data["raw"])
+        print(f"{h[:12]}  {image.name}: {'added' if new else 'already uploaded'}, {ledger.screenshot(h)['status']}")
+    return 0
+
+
+def cmd_queue(args: argparse.Namespace) -> int:
+    """Screenshots waiting to be read, with where each reading must be saved."""
+    ledger = _ledger(args)
+    waiting = ledger.screenshots("waiting")
+    for shot in waiting:
+        print(f"{shot['hash'][:12]}  {shot['game']}  {ledger.image_path(shot['hash'])}  ->  "
+              f"{ledger.raw_path(shot['hash'])}")
+    print(f"{len(waiting)} waiting to be read")
+    return 0
+
+
+def cmd_review(args: argparse.Namespace) -> int:
+    """Text version of the review page; --accept adds the rows."""
+    ledger = _ledger(args)
+    matches = [s for s in ledger.screenshots() if s["hash"].startswith(args.hash)]
+    if len(matches) != 1:
+        raise SystemExit(f"{len(matches)} screenshots match {args.hash!r}")
+    h = matches[0]["hash"]
+    view = ledger.preview(h)
+    if not view["read"]:
+        raise SystemExit("not read yet; see 'python -m tracker queue'")
+    print(f"{matches[0]['filename']}: {view['screen'].name}, " + ", ".join(f"{n} {k}" for k, n in view["counts"].items())
+          + f", {view['flag_count']} flagged, {len(view['partial'])} cut off, {len(view['errors'])} unreadable")
+    for r in view["rows"]:
+        if r["flags"]:
+            rec = r["record"]
+            print(f"  FLAG {rec.get('time', '')} {rec['item']}: {'; '.join(r['flags'])}")
+    if args.accept:
+        print(f"accepted: {ledger.accept(h)} rows added")
+    return 0
+
+
+def cmd_serve(args: argparse.Namespace) -> int:
+    import uvicorn
+    from .web import create_app
+    uvicorn.run(create_app(Path(args.data)), host=args.host, port=args.port)
     return 0
 
 
@@ -204,6 +262,29 @@ def main(argv: list[str] | None = None) -> int:
     p.add_argument("--out", help="save the raw cells as JSON")
     common(p)
     p.set_defaults(func=cmd_extract)
+
+    p = sub.add_parser("import", help="add screenshots to the ledger's review queue")
+    p.add_argument("images", nargs="+")
+    p.add_argument("--game", default="eve")
+    p.add_argument("--captured-at", help="when the screen was shown, 'YYYY-MM-DD HH:MM:SS' (orders screens)")
+    p.add_argument("--data", default=str(DATA))
+    p.set_defaults(func=cmd_import)
+
+    p = sub.add_parser("queue", help="list screenshots waiting to be read")
+    p.add_argument("--data", default=str(DATA))
+    p.set_defaults(func=cmd_queue)
+
+    p = sub.add_parser("review", help="show what accepting a screenshot would add")
+    p.add_argument("hash", help="the first characters of the screenshot hash")
+    p.add_argument("--accept", action="store_true")
+    p.add_argument("--data", default=str(DATA))
+    p.set_defaults(func=cmd_review)
+
+    p = sub.add_parser("serve", help="run the upload and review web app")
+    p.add_argument("--data", default=str(DATA))
+    p.add_argument("--host", default="127.0.0.1")
+    p.add_argument("--port", type=int, default=8000)
+    p.set_defaults(func=cmd_serve)
 
     p = sub.add_parser("prompt", help="print reading instructions for use without an API key")
     p.add_argument("--game", default="eve")
