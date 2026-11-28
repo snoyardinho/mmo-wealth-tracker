@@ -87,7 +87,7 @@ code, so every later game benefits.
 ## Using it day to day (milestone 2)
 
 ```
-pip install -e .
+python -m pip install -e .
 python -m tracker serve          # open http://127.0.0.1:8000
 ```
 
