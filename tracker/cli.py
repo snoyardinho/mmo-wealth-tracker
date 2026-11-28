@@ -135,6 +135,13 @@ def cmd_review(args: argparse.Namespace) -> int:
 def cmd_serve(args: argparse.Namespace) -> int:
     import uvicorn
     from .web import create_app
+    url = f"http://{args.host}:{args.port}"
+    print(f"\nWealth tracker: open {url} in your browser.")
+    print("Leave this window open while you use it. Ctrl+C here stops it.\n")
+    if not args.no_browser:
+        import threading
+        import webbrowser
+        threading.Timer(1.5, webbrowser.open, [url]).start()
     uvicorn.run(create_app(Path(args.data)), host=args.host, port=args.port)
     return 0
 
@@ -284,6 +291,7 @@ def main(argv: list[str] | None = None) -> int:
     p.add_argument("--data", default=str(DATA))
     p.add_argument("--host", default="127.0.0.1")
     p.add_argument("--port", type=int, default=8000)
+    p.add_argument("--no-browser", action="store_true", help="do not open the browser")
     p.set_defaults(func=cmd_serve)
 
     p = sub.add_parser("prompt", help="print reading instructions for use without an API key")
