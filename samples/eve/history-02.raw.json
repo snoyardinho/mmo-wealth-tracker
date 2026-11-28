@@ -1,0 +1,432 @@
+{
+ "screen": "transactions",
+ "raw": {
+  "sections": [
+   {
+    "name": "",
+    "rows": [
+     {
+      "date": "2026.11.18 03:01",
+      "quantity": "3",
+      "type": "Ogre I",
+      "unit_price": "132,200 ISK",
+      "total": "396,600 ISK",
+      "where": "Amarr VIII (Oris) - Emperor Family Academy",
+      "total_color": "green",
+      "partial": false
+     },
+     {
+      "date": "2026.11.18 03:01",
+      "quantity": "16",
+      "type": "Ogre I",
+      "unit_price": "127,600 ISK",
+      "total": "2,041,600 ISK",
+      "where": "Amarr VIII (Oris) - Emperor Family Academy",
+      "total_color": "green",
+      "partial": false
+     },
+     {
+      "date": "2026.11.17 23:41",
+      "quantity": "8",
+      "type": "Core Scanner Probe I",
+      "unit_price": "6,699 ISK",
+      "total": "-53,592 ISK",
+      "where": "Deepari II - Imperial Academy",
+      "total_color": "red",
+      "partial": false
+     },
+     {
+      "date": "2026.11.17 23:39",
+      "quantity": "8",
+      "type": "Core Scanner Probe I",
+      "unit_price": "6,699 ISK",
+      "total": "-53,592 ISK",
+      "where": "Deepari II - Imperial Academy",
+      "total_color": "red",
+      "partial": false
+     },
+     {
+      "date": "2026.11.17 22:36",
+      "quantity": "1",
+      "type": "AE-K Compact Drone Damage Amplifier",
+      "unit_price": "57,280 ISK",
+      "total": "-57,280 ISK",
+      "where": "Amarr VIII (Oris) - Emperor Family Academy",
+      "total_color": "red",
+      "partial": false
+     },
+     {
+      "date": "2026.11.17 22:06",
+      "quantity": "1",
+      "type": "AE-K Compact Drone Damage Amplifier",
+      "unit_price": "57,280 ISK",
+      "total": "-57,280 ISK",
+      "where": "Amarr VIII (Oris) - Emperor Family Academy",
+      "total_color": "red",
+      "partial": false
+     },
+     {
+      "date": "2026.11.17 21:45",
+      "quantity": "2",
+      "type": "AE-K Compact Drone Damage Amplifier",
+      "unit_price": "57,280 ISK",
+      "total": "-114,560 ISK",
+      "where": "Amarr VIII (Oris) - Emperor Family Academy",
+      "total_color": "red",
+      "partial": false
+     },
+     {
+      "date": "2026.11.17 21:34",
+      "quantity": "2",
+      "type": "AE-K Compact Drone Damage Amplifier",
+      "unit_price": "149,100 ISK",
+      "total": "298,200 ISK",
+      "where": "Amarr VIII (Oris) - Emperor Family Academy",
+      "total_color": "green",
+      "partial": false
+     },
+     {
+      "date": "2026.11.17 21:21",
+      "quantity": "1",
+      "type": "Caldari Destroyer",
+      "unit_price": "33,340 ISK",
+      "total": "33,340 ISK",
+      "where": "Amarr VIII (Oris) - Emperor Family Academy",
+      "total_color": "green",
+      "partial": false
+     },
+     {
+      "date": "2026.11.17 21:09",
+      "quantity": "3",
+      "type": "Ogre I",
+      "unit_price": "127,600 ISK",
+      "total": "382,800 ISK",
+      "where": "Amarr VIII (Oris) - Emperor Family Academy",
+      "total_color": "green",
+      "partial": false
+     },
+     {
+      "date": "2026.11.17 20:07",
+      "quantity": "2",
+      "type": "AE-K Compact Drone Damage Amplifier",
+      "unit_price": "57,280 ISK",
+      "total": "-114,560 ISK",
+      "where": "Amarr VIII (Oris) - Emperor Family Academy",
+      "total_color": "red",
+      "partial": false
+     },
+     {
+      "date": "2026.11.17 18:51",
+      "quantity": "1,000",
+      "type": "Scourge Precision Heavy Missile",
+      "unit_price": "418 ISK",
+      "total": "418,100 ISK",
+      "where": "Amarr VIII (Oris) - Emperor Family Academy",
+      "total_color": "green",
+      "partial": false
+     },
+     {
+      "date": "2026.11.17 18:50",
+      "quantity": "495",
+      "type": "Scourge Precision Heavy Missile",
+      "unit_price": "418 ISK",
+      "total": "206,960 ISK",
+      "where": "Amarr VIII (Oris) - Emperor Family Academy",
+      "total_color": "green",
+      "partial": false
+     },
+     {
+      "date": "2026.11.17 18:48",
+      "quantity": "240",
+      "type": "Scourge Precision Heavy Missile",
+      "unit_price": "418 ISK",
+      "total": "100,344 ISK",
+      "where": "Amarr VIII (Oris) - Emperor Family Academy",
+      "total_color": "green",
+      "partial": false
+     },
+     {
+      "date": "2026.11.17 18:38",
+      "quantity": "8",
+      "type": "Core Scanner Probe I",
+      "unit_price": "6,699 ISK",
+      "total": "-53,592 ISK",
+      "where": "Amarr VIII (Oris) - Emperor Family Academy",
+      "total_color": "red",
+      "partial": false
+     },
+     {
+      "date": "2026.11.17 18:30",
+      "quantity": "670",
+      "type": "Caldari Navy Scourge Heavy Missile",
+      "unit_price": "1,366 ISK",
+      "total": "915,220 ISK",
+      "where": "Amarr VIII (Oris) - Emperor Family Academy",
+      "total_color": "green",
+      "partial": false
+     },
+     {
+      "date": "2026.11.17 17:54",
+      "quantity": "16",
+      "type": "Core Scanner Probe I",
+      "unit_price": "6,699 ISK",
+      "total": "-107,184 ISK",
+      "where": "Amarr VIII (Oris) - Emperor Family Academy",
+      "total_color": "red",
+      "partial": false
+     },
+     {
+      "date": "2026.11.17 17:45",
+      "quantity": "16",
+      "type": "Core Scanner Probe I",
+      "unit_price": "6,699 ISK",
+      "total": "-107,184 ISK",
+      "where": "Amarr VIII (Oris) - Emperor Family Academy",
+      "total_color": "red",
+      "partial": false
+     },
+     {
+      "date": "2026.11.17 17:41",
+      "quantity": "3,838",
+      "type": "Scourge Auto-Targeting Cruise Missile I",
+      "unit_price": "249 ISK",
+      "total": "955,662 ISK",
+      "where": "Amarr VIII (Oris) - Emperor Family Academy",
+      "total_color": "green",
+      "partial": false
+     },
+     {
+      "date": "2026.11.17 17:41",
+      "quantity": "1,263",
+      "type": "Caldari Navy Scourge Heavy Missile",
+      "unit_price": "1,368 ISK",
+      "total": "1,727,784 ISK",
+      "where": "Amarr VIII (Oris) - Emperor Family Academy",
+      "total_color": "green",
+      "partial": false
+     },
+     {
+      "date": "2026.11.17 17:41",
+      "quantity": "2",
+      "type": "Mjolnir Fury Heavy Missile",
+      "unit_price": "373 ISK",
+      "total": "746 ISK",
+      "where": "Amarr VIII (Oris) - Emperor Family Academy",
+      "total_color": "green",
+      "partial": false
+     },
+     {
+      "date": "2026.11.17 17:40",
+      "quantity": "150",
+      "type": "Nova Rage Rocket",
+      "unit_price": "58 ISK",
+      "total": "8,697 ISK",
+      "where": "Amarr VIII (Oris) - Emperor Family Academy",
+      "total_color": "green",
+      "partial": false
+     },
+     {
+      "date": "2026.11.17 17:40",
+      "quantity": "16",
+      "type": "Core Scanner Probe I",
+      "unit_price": "8,300 ISK",
+      "total": "132,800 ISK",
+      "where": "Amarr VIII (Oris) - Emperor Family Academy",
+      "total_color": "green",
+      "partial": false
+     },
+     {
+      "date": "2026.11.17 17:39",
+      "quantity": "8",
+      "type": "Core Scanner Probe I",
+      "unit_price": "8,300 ISK",
+      "total": "66,400 ISK",
+      "where": "Amarr VIII (Oris) - Emperor Family Academy",
+      "total_color": "green",
+      "partial": false
+     },
+     {
+      "date": "2026.11.17 17:36",
+      "quantity": "1,000",
+      "type": "Nova Rage Rocket",
+      "unit_price": "58 ISK",
+      "total": "57,980 ISK",
+      "where": "Amarr VIII (Oris) - Emperor Family Academy",
+      "total_color": "green",
+      "partial": false
+     },
+     {
+      "date": "2026.11.17 17:20",
+      "quantity": "750",
+      "type": "Nova Rage Rocket",
+      "unit_price": "58 ISK",
+      "total": "43,485 ISK",
+      "where": "Amarr VIII (Oris) - Emperor Family Academy",
+      "total_color": "green",
+      "partial": false
+     },
+     {
+      "date": "2026.11.17 17:14",
+      "quantity": "1",
+      "type": "Exequror Navy Issue",
+      "unit_price": "38,170,000 ISK",
+      "total": "38,170,000 ISK",
+      "where": "Jita IV - Moon 4 - Caldari Navy Assembly Plant",
+      "total_color": "green",
+      "partial": false
+     },
+     {
+      "date": "2026.11.17 17:04",
+      "quantity": "1",
+      "type": "Hawk",
+      "unit_price": "22,540,000 ISK",
+      "total": "22,540,000 ISK",
+      "where": "Jita IV - Moon 4 - Caldari Navy Assembly Plant",
+      "total_color": "green",
+      "partial": false
+     },
+     {
+      "date": "2026.11.17 17:02",
+      "quantity": "8",
+      "type": "Core Scanner Probe I",
+      "unit_price": "6,699 ISK",
+      "total": "-53,592 ISK",
+      "where": "Amarr VIII (Oris) - Emperor Family Academy",
+      "total_color": "red",
+      "partial": false
+     },
+     {
+      "date": "2026.11.17 16:59",
+      "quantity": "1,500",
+      "type": "Nova Fury Heavy Missile",
+      "unit_price": "287 ISK",
+      "total": "-429,750 ISK",
+      "where": "Amarr VIII (Oris) - Emperor Family Academy",
+      "total_color": "red",
+      "partial": false
+     },
+     {
+      "date": "2026.11.17 16:45",
+      "quantity": "1",
+      "type": "Ogre I",
+      "unit_price": "56,360 ISK",
+      "total": "-56,360 ISK",
+      "where": "Amarr VIII (Oris) - Emperor Family Academy",
+      "total_color": "red",
+      "partial": false
+     },
+     {
+      "date": "2026.11.17 16:37",
+      "quantity": "5",
+      "type": "Hornet EC-300",
+      "unit_price": "9,900 ISK",
+      "total": "49,500 ISK",
+      "where": "Amarr VIII (Oris) - Emperor Family Academy",
+      "total_color": "green",
+      "partial": false
+     },
+     {
+      "date": "2026.11.17 16:37",
+      "quantity": "100",
+      "type": "Scourge Auto-Targeting Cruise Missile I",
+      "unit_price": "146 ISK",
+      "total": "-14,600 ISK",
+      "where": "Amarr VIII (Oris) - Emperor Family Academy",
+      "total_color": "red",
+      "partial": false
+     },
+     {
+      "date": "2026.11.17 16:35",
+      "quantity": "300",
+      "type": "Shield Harmonizing Charge",
+      "unit_price": "316 ISK",
+      "total": "-94,890 ISK",
+      "where": "Amarr VIII (Oris) - Emperor Family Academy",
+      "total_color": "red",
+      "partial": false
+     },
+     {
+      "date": "2026.11.17 16:33",
+      "quantity": "3,000",
+      "type": "Caldari Navy Scourge Heavy Missile",
+      "unit_price": "1,368 ISK",
+      "total": "4,104,000 ISK",
+      "where": "Amarr VIII (Oris) - Emperor Family Academy",
+      "total_color": "green",
+      "partial": false
+     },
+     {
+      "date": "2026.11.17 16:23",
+      "quantity": "15",
+      "type": "Hornet EC-300",
+      "unit_price": "9,900 ISK",
+      "total": "148,500 ISK",
+      "where": "Amarr VIII (Oris) - Emperor Family Academy",
+      "total_color": "green",
+      "partial": false
+     },
+     {
+      "date": "2026.11.17 16:22",
+      "quantity": "13",
+      "type": "AE-K Compact Drone Damage Amplifier",
+      "unit_price": "57,030 ISK",
+      "total": "-741,390 ISK",
+      "where": "Amarr VIII (Oris) - Emperor Family Academy",
+      "total_color": "red",
+      "partial": false
+     },
+     {
+      "date": "2026.11.17 16:22",
+      "quantity": "2,000",
+      "type": "Scourge Precision Heavy Missile",
+      "unit_price": "418 ISK",
+      "total": "836,200 ISK",
+      "where": "Amarr VIII (Oris) - Emperor Family Academy",
+      "total_color": "green",
+      "partial": false
+     },
+     {
+      "date": "2026.11.17 16:22",
+      "quantity": "312",
+      "type": "Core Scanner Probe I",
+      "unit_price": "6,699 ISK",
+      "total": "-2,090,088 ISK",
+      "where": "Amarr VIII (Oris) - Emperor Family Academy",
+      "total_color": "red",
+      "partial": false
+     },
+     {
+      "date": "2026.11.17 16:20",
+      "quantity": "18",
+      "type": "Ogre I",
+      "unit_price": "56,360 ISK",
+      "total": "-1,014,480 ISK",
+      "where": "Amarr VIII (Oris) - Emperor Family Academy",
+      "total_color": "red",
+      "partial": false
+     },
+     {
+      "date": "2026.11.17 16:20",
+      "quantity": "16",
+      "type": "Berserker I",
+      "unit_price": "20,510 ISK",
+      "total": "-328,160 ISK",
+      "where": "Amarr VIII (Oris) - Emperor Family Academy",
+      "total_color": "red",
+      "partial": false
+     },
+     {
+      "date": "2026.11.17 16:18",
+      "quantity": "5",
+      "type": "Hornet EC-300",
+      "unit_price": "9,900 ISK",
+      "total": "49,500 ISK",
+      "where": "Amarr VIII (Oris) - Emperor Family Academy",
+      "total_color": "green",
+      "partial": false
+     }
+    ]
+   }
+  ]
+ }
+}
