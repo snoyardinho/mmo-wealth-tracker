@@ -45,6 +45,18 @@ python -m pytest
 Every model reply is cached in `.cache/raw/`, keyed by the image, the adapter file, the
 model and the effort level, so a screenshot is never paid for twice.
 
+## Without an API key
+
+The model call is optional. Any Claude chat can do the reading instead:
+
+1. Run `python -m tracker prompt --game eve` and copy its output.
+2. Paste it into a Claude chat together with the screenshot.
+3. Save the JSON reply next to the screenshot as `<name>.raw.json`
+   (for `history-01.png`, that is `history-01.raw.json`).
+
+`extract` and `golden` use a `.raw.json` file before the cache or the API, so everything
+after the reading step works the same either way.
+
 ## Adding a game
 
 1. Write `adapters/<game>.yaml`, using `adapters/eve.yaml` as the pattern: the screens, their
@@ -69,4 +81,5 @@ code, so every later game benefits.
 
 - [x] EVE adapter, extraction, normalization, checks, stitching, golden runner
 - [x] Answer files for 7 EVE samples (228 rows), still to be confirmed by hand
-- [ ] First golden run against the Claude API (needs an API key)
+- [x] `.raw.json` path for reading without an API key; `history-06` passes through it
+- [ ] Readings for the other 6 samples

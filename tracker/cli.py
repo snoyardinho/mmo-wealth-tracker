@@ -33,14 +33,23 @@ def _cache_key(adapter_game: str, image: Path, model: str, effort: str) -> str:
 
 def read_screenshot(adapter: Adapter, image: Path, screen_name: str | None, *, model: str, effort: str,
                     offline: bool, extractor_box: list) -> tuple[str, dict[str, Any]]:
-    """Returns (screen name, raw cells), using the cache so a screenshot is never paid for twice."""
+    """Returns (screen name, raw cells).
+
+    Order: a sidecar file written by hand or by Claude in chat (<image>.raw.json), then the
+    cache, then the API. The sidecar path needs no API key at all.
+    """
+    sidecar = sidecar_path(image)
+    if sidecar.exists():
+        data = json.loads(sidecar.read_text())
+        adapter.screen(data["screen"])  # fails early on a wrong screen name
+        return data["screen"], data["raw"]
     CACHE.mkdir(parents=True, exist_ok=True)
     cached = CACHE / f"{_cache_key(adapter.game, image, model, effort)}.json"
     if cached.exists():
         data = json.loads(cached.read_text())
         return data["screen"], data["raw"]
     if offline:
-        raise SystemExit(f"{image.name}: not in the cache and --offline was given")
+        raise SystemExit(f"{image.name}: no {sidecar.name} and not in the cache, and --offline was given")
     if not extractor_box:
         from .extract import Extractor  # imported late so offline runs need no API key
         extractor_box.append(Extractor(adapter, model=model, effort=effort))
@@ -49,6 +58,27 @@ def read_screenshot(adapter: Adapter, image: Path, screen_name: str | None, *, m
     screen, raw = extractor.extract(image, screen)
     cached.write_text(json.dumps({"screen": screen.name, "raw": raw}, indent=1))
     return screen.name, raw
+
+
+def sidecar_path(image: Path) -> Path:
+    return image.with_name(image.stem + ".raw.json")
+
+
+def reading_prompt(adapter: Adapter) -> str:
+    """Instructions for reading a screenshot without the API, e.g. pasted into a Claude chat."""
+    from .extract import SYSTEM
+    parts = [SYSTEM, "", adapter.classify_instructions(), "",
+             "Then read the screenshot following the rules for that screen below, and reply with only "
+             'a JSON object {"screen": <screen name>, "raw": <object matching that screen\'s schema>}.']
+    for screen in adapter.screens.values():
+        parts += ["", f"=== Screen \"{screen.name}\" ===", screen.instructions(), "Schema for \"raw\":",
+                  json.dumps(screen.raw_schema(), indent=1)]
+    return "\n".join(parts)
+
+
+def cmd_prompt(args: argparse.Namespace) -> int:
+    print(reading_prompt(load_adapter(args.game)))
+    return 0
 
 
 def _expected_screen(answer: Path) -> str | None:
@@ -87,6 +117,8 @@ def cmd_golden(args: argparse.Namespace) -> int:
     adapter = load_adapter(args.game)
     sample_dir = ROOT / "samples" / args.game
     answers = sorted(sample_dir.glob("*.expected.csv"))
+    if args.sample:
+        answers = [a for a in answers if a.name.startswith(tuple(args.sample))]
     if not answers:
         raise SystemExit(f"no answer files in {sample_dir}")
     box: list = []
@@ -135,7 +167,7 @@ def cmd_golden(args: argparse.Namespace) -> int:
             lines.append(f"- page {j['page'] + 1}: {note}")
         lines.append("")
 
-    if box:
+    if box and box[0].stats.calls:
         stats = box[0].stats
         cost = stats.cost_usd(args.model)
         lines.append("## Cost and time (new API calls only)")
@@ -145,7 +177,7 @@ def cmd_golden(args: argparse.Namespace) -> int:
         lines.append(f"- {stats.seconds:.0f} s in total, {stats.seconds / max(1, len(answers)):.0f} s per screenshot")
         lines.append(f"- served by: {', '.join(sorted(set(stats.models)))}")
     else:
-        lines.append("All screenshots came from the cache; no API calls were made.")
+        lines.append("No API calls were made: every screenshot came from a .raw.json file or the cache.")
     lines.append("")
     lines.append(f"**Result: {'PASS' if all_passed else 'FAIL'}**")
     text = "\n".join(lines)
@@ -173,8 +205,13 @@ def main(argv: list[str] | None = None) -> int:
     common(p)
     p.set_defaults(func=cmd_extract)
 
+    p = sub.add_parser("prompt", help="print reading instructions for use without an API key")
+    p.add_argument("--game", default="eve")
+    p.set_defaults(func=cmd_prompt)
+
     p = sub.add_parser("golden", help="check every sample against its answer file")
     p.add_argument("--report", help="also write the report to this file")
+    p.add_argument("--sample", action="append", help="only samples whose name starts with this (repeatable)")
     common(p)
     p.set_defaults(func=cmd_golden)
 

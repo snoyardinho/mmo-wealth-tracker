@@ -211,3 +211,18 @@ def test_extractor_reads_the_json_reply():
     assert sent["output_config"]["format"]["schema"] == screen.raw_schema()
     assert sent["messages"][0]["content"][0]["source"]["media_type"] == "image/png"
     assert extractor.stats.cost_usd() == pytest.approx((1000 * 4 + 200 * 20) / 1e6)
+
+
+def test_sidecar_reading_needs_no_api_key(tmp_path):
+    """A .raw.json next to the image is used before the cache or the API."""
+    from tracker.cli import read_screenshot, reading_prompt, sidecar_path
+
+    image = tmp_path / "shot.png"
+    image.write_bytes((SAMPLES / "history-06.png").read_bytes())
+    sidecar_path(image).write_text(
+        '{"screen": "transactions", "raw": ' + __import__("json").dumps(fake_transactions_raw("history-06.expected.csv")) + "}"
+    )
+    screen, raw = read_screenshot(ADAPTER, image, None, model="m", effort="low", offline=True, extractor_box=[])
+    assert screen == "transactions" and len(raw["sections"][0]["rows"]) == 14
+    prompt = reading_prompt(ADAPTER)
+    assert '"screen"' in prompt and "Do not copy these columns: Client." in prompt
