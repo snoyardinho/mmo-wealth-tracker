@@ -122,7 +122,7 @@ def cmd_golden(args: argparse.Namespace) -> int:
     if not answers:
         raise SystemExit(f"no answer files in {sample_dir}")
     box: list = []
-    lines: list[str] = [f"# Golden run: {adapter.name}", "", f"Model {args.model}, effort {args.effort}.", ""]
+    lines: list[str] = [f"# Golden run: {adapter.name}", ""]
     all_passed = True
     history_pages: list[list[dict[str, Any]]] = []
     for answer in answers:
@@ -170,7 +170,7 @@ def cmd_golden(args: argparse.Namespace) -> int:
     if box and box[0].stats.calls:
         stats = box[0].stats
         cost = stats.cost_usd(args.model)
-        lines.append("## Cost and time (new API calls only)")
+        lines.append(f"## Cost and time (new API calls only, {args.model} at effort {args.effort})")
         lines.append(f"- {stats.calls} calls, {stats.input_tokens:,} input and {stats.output_tokens:,} output tokens")
         if cost is not None:
             lines.append(f"- about ${cost:.3f} in total, ${cost / max(1, len(answers)):.3f} per screenshot")

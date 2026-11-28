@@ -1,0 +1,202 @@
+{
+ "screen": "transactions",
+ "raw": {
+  "sections": [
+   {
+    "name": "",
+    "rows": [
+     {
+      "date": "2026.11.17 16:20",
+      "quantity": "16",
+      "type": "Berserker I",
+      "unit_price": "20,510 ISK",
+      "total": "-328,160 ISK",
+      "where": "Amarr VIII (Oris) - Emperor Family Academy",
+      "total_color": "red",
+      "partial": false
+     },
+     {
+      "date": "2026.11.17 16:18",
+      "quantity": "5",
+      "type": "Hornet EC-300",
+      "unit_price": "9,900 ISK",
+      "total": "49,500 ISK",
+      "where": "Amarr VIII (Oris) - Emperor Family Academy",
+      "total_color": "green",
+      "partial": false
+     },
+     {
+      "date": "2026.11.17 16:18",
+      "quantity": "1,931",
+      "type": "Inferno Fury Heavy Missile",
+      "unit_price": "301 ISK",
+      "total": "-581,617 ISK",
+      "where": "Amarr VIII (Oris) - Emperor Family Academy",
+      "total_color": "red",
+      "partial": false
+     },
+     {
+      "date": "2026.11.17 16:18",
+      "quantity": "4,514",
+      "type": "Inferno Fury Heavy Missile",
+      "unit_price": "571 ISK",
+      "total": "2,578,397 ISK",
+      "where": "Amarr VIII (Oris) - Emperor Family Academy",
+      "total_color": "green",
+      "partial": false
+     },
+     {
+      "date": "2026.11.17 16:17",
+      "quantity": "700",
+      "type": "Scourge Auto-Targeting Cruise Missile I",
+      "unit_price": "146 ISK",
+      "total": "-102,200 ISK",
+      "where": "Amarr VIII (Oris) - Emperor Family Academy",
+      "total_color": "red",
+      "partial": false
+     },
+     {
+      "date": "2026.11.17 16:17",
+      "quantity": "100",
+      "type": "Scourge Auto-Targeting Cruise Missile I",
+      "unit_price": "146 ISK",
+      "total": "-14,600 ISK",
+      "where": "Amarr VIII (Oris) - Emperor Family Academy",
+      "total_color": "red",
+      "partial": false
+     },
+     {
+      "date": "2026.11.17 16:15",
+      "quantity": "7",
+      "type": "Praetor I",
+      "unit_price": "70,050 ISK",
+      "total": "490,350 ISK",
+      "where": "Amarr VIII (Oris) - Emperor Family Academy",
+      "total_color": "green",
+      "partial": false
+     },
+     {
+      "date": "2026.11.17 16:10",
+      "quantity": "100",
+      "type": "Inferno Precision Heavy Missile",
+      "unit_price": "788 ISK",
+      "total": "78,800 ISK",
+      "where": "Amarr VIII (Oris) - Emperor Family Academy",
+      "total_color": "green",
+      "partial": false
+     },
+     {
+      "date": "2026.11.17 16:05",
+      "quantity": "5",
+      "type": "Hornet EC-300",
+      "unit_price": "5,571 ISK",
+      "total": "-27,855 ISK",
+      "where": "Amarr VIII (Oris) - Emperor Family Academy",
+      "total_color": "red",
+      "partial": false
+     },
+     {
+      "date": "2026.11.17 15:51",
+      "quantity": "2",
+      "type": "Berserker I",
+      "unit_price": "20,510 ISK",
+      "total": "-41,020 ISK",
+      "where": "Amarr VIII (Oris) - Emperor Family Academy",
+      "total_color": "red",
+      "partial": false
+     },
+     {
+      "date": "2026.11.17 15:27",
+      "quantity": "24",
+      "type": "Core Scanner Probe I",
+      "unit_price": "6,699 ISK",
+      "total": "-160,776 ISK",
+      "where": "Amarr VIII (Oris) - Emperor Family Academy",
+      "total_color": "red",
+      "partial": false
+     },
+     {
+      "date": "2026.11.17 15:10",
+      "quantity": "150",
+      "type": "Nova Rage Rocket",
+      "unit_price": "28 ISK",
+      "total": "-4,217 ISK",
+      "where": "Amarr VIII (Oris) - Emperor Family Academy",
+      "total_color": "red",
+      "partial": false
+     },
+     {
+      "date": "2026.11.17 15:08",
+      "quantity": "3,298",
+      "type": "Scourge Fury Cruise Missile",
+      "unit_price": "370 ISK",
+      "total": "-1,220,590 ISK",
+      "where": "Amarr VIII (Oris) - Emperor Family Academy",
+      "total_color": "red",
+      "partial": false
+     },
+     {
+      "date": "2026.11.17 15:08",
+      "quantity": "216",
+      "type": "Scourge Fury Cruise Missile",
+      "unit_price": "370 ISK",
+      "total": "-79,942 ISK",
+      "where": "Amarr VIII (Oris) - Emperor Family Academy",
+      "total_color": "red",
+      "partial": false
+     },
+     {
+      "date": "2026.11.17 14:49",
+      "quantity": "6,087",
+      "type": "Scourge Precision Heavy Missile",
+      "unit_price": "418 ISK",
+      "total": "2,544,975 ISK",
+      "where": "Amarr VIII (Oris) - Emperor Family Academy",
+      "total_color": "green",
+      "partial": false
+     },
+     {
+      "date": "2026.11.17 14:49",
+      "quantity": "3",
+      "type": "Berserker I",
+      "unit_price": "20,510 ISK",
+      "total": "-61,530 ISK",
+      "where": "Amarr VIII (Oris) - Emperor Family Academy",
+      "total_color": "red",
+      "partial": false
+     },
+     {
+      "date": "2026.11.17 14:49",
+      "quantity": "7,000",
+      "type": "Nova Precision Heavy Missile",
+      "unit_price": "412 ISK",
+      "total": "2,884,700 ISK",
+      "where": "Amarr VIII (Oris) - Emperor Family Academy",
+      "total_color": "green",
+      "partial": false
+     },
+     {
+      "date": "2026.11.17 14:49",
+      "quantity": "3,253",
+      "type": "Nova Fury Heavy Missile",
+      "unit_price": "510 ISK",
+      "total": "1,658,705 ISK",
+      "where": "Amarr VIII (Oris) - Emperor Family Academy",
+      "total_color": "green",
+      "partial": false
+     },
+     {
+      "date": "2026.11.17 14:49",
+      "quantity": "1,817",
+      "type": "Inferno Fury Heavy Missile",
+      "unit_price": "571 ISK",
+      "total": "1,037,689 ISK",
+      "where": "Amarr VIII (Oris) - Emperor Family Academy",
+      "total_color": "green",
+      "partial": false
+     }
+    ]
+   }
+  ]
+ }
+}

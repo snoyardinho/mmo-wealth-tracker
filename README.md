@@ -82,4 +82,4 @@ code, so every later game benefits.
 - [x] EVE adapter, extraction, normalization, checks, stitching, golden runner
 - [x] Answer files for 7 EVE samples (228 rows), still to be confirmed by hand
 - [x] `.raw.json` path for reading without an API key; `history-06` passes through it
-- [ ] Readings for the other 6 samples
+- [x] All 7 samples read without the API and passing (`reports/golden-eve.md`)
