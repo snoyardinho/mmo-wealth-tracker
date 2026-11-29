@@ -127,7 +127,7 @@ def test_web_upload_review_accept(tmp_path):
     image = HISTORY[5]
     r = client.post("/upload", data={"game": "eve", "captured_at": ""},
                     files=[("files", (image.name, image.read_bytes(), "image/png"))])
-    assert r.status_code == 200 and "waiting to be read" in r.text
+    assert r.status_code == 200 and "Waiting for Claude: 1" in r.text
 
     ledger = Ledger(tmp_path / "data")
     h = ledger.screenshots()[0]["hash"]
@@ -245,3 +245,17 @@ def test_market_versus_your_results_measures_your_share(ledger, tmp_path):
     tc = next(it for it in r["to_try"] if it.item == "Tracking Computer II")
     # Estimates use your measured share, not the 20% guess.
     assert abs(float(tc.est_isk_needed) - 777000 * 12 * r["share"]) < 1
+
+
+def test_accept_all_never_duplicates(tmp_path):
+    client = TestClient(create_app(tmp_path / "data"))
+    ledger = Ledger(tmp_path / "data")
+    for image in HISTORY:
+        _add(ledger, image)
+    _add(ledger, HISTORY[3], data=HISTORY[3].read_bytes() + b"\x00")   # a re-captured copy of page 4
+    page = client.get("/")
+    assert "Needs you: 7 ready to accept" in page.text
+    page = client.post("/accept-all")
+    assert "Accepted 7 screenshots: 197 new rows added." in page.text
+    assert ledger.stats()["fills"] == 197
+    assert "All caught up" in page.text

@@ -6,6 +6,7 @@
 from __future__ import annotations
 
 import os
+from urllib.parse import quote
 from html import escape
 from pathlib import Path
 
@@ -24,6 +25,7 @@ STYLE = """
 @media (prefers-color-scheme: dark) { :root { --bg:#161615; --card:#1f1f1d; --ink:#ecebe7;
         --quiet:#a3a29c; --line:#34332f; --accent:#6d9cf0; --good:#4cbb7a; --warn:#e0a040; --bad:#ec6b6b; } }
 * { box-sizing: border-box; }
+a { color:var(--accent); }
 body { margin:0; font:15px/1.45 system-ui, sans-serif; background:var(--bg); color:var(--ink); }
 header { padding:14px 24px; border-bottom:1px solid var(--line); display:flex; gap:20px; align-items:baseline; }
 header a { color:var(--ink); text-decoration:none; font-weight:600; }
@@ -66,30 +68,65 @@ def create_app(data_dir: Path) -> FastAPI:
     api_ready = bool(os.environ.get("ANTHROPIC_API_KEY"))
 
     @app.get("/", response_class=HTMLResponse)
-    def home():
+    def home(done: str = ""):
         s = ledger.stats()
         options = "".join(f'<option value="{g}">{g}</option>' for g in games)
-        rows = []
-        for shot in ledger.screenshots():
-            status = {"waiting": '<span class="pill flag">waiting to be read</span>',
-                      "read": '<span class="pill new">ready to review</span>',
-                      "accepted": f'<span class="pill already">accepted, {shot["rows_added"]} rows</span>',
-                      "rejected": '<span class="pill bad">rejected</span>'}[shot["status"]]
-            rows.append(f'<tr><td><a href="/review/{shot["hash"]}">{escape(shot["filename"])}</a></td>'
-                        f'<td>{shot["game"]}</td><td>{escape(shot["screen"] or "")}</td><td>{status}</td>'
-                        f'<td class="muted">{shot["captured_at"]}</td></tr>')
-        table = ("<table><tr><th>Screenshot</th><th>Game</th><th>Screen</th><th>Status</th><th>Captured</th></tr>"
-                 + "".join(rows) + "</table>") if rows else '<p class="muted">No screenshots yet.</p>'
+        shots = ledger.screenshots()
+        ready = sorted((x for x in shots if x["status"] == "read"), key=lambda x: x["filename"])
+        waiting = sorted((x for x in shots if x["status"] == "waiting"), key=lambda x: x["filename"])
+        finished = sorted((x for x in shots if x["status"] in ("accepted", "rejected")), key=lambda x: x["filename"])
+
+        def link(shot) -> str:
+            return f'<a href="/review/{shot["hash"]}">{escape(shot["filename"])}</a>'
+
+        def kind(shot) -> str:
+            return escape(shot["screen"] or ledger.reading_screen(shot["hash"]) or "")
+
+        parts = []
+        if done:
+            parts.append(f'<div class="card new">{escape(done)}</div>')
+        if ready:
+            rows = "".join(f'<tr><td>{link(x)}</td><td>{x["game"]}</td><td>{kind(x)}</td>'
+                           f'<td class="muted">open to check the rows, then Accept or Reject</td></tr>' for x in ready)
+            parts.append(f"""<div class="card"><h3 style="margin-top:0">Needs you: {len(ready)} ready to accept</h3>
+<p class="muted">Accepting is always safe: rows already in the ledger are skipped, so overlapping or repeated
+screenshots never make duplicates. Open one to check it against the image, or accept them all at once.</p>
+<form method="post" action="/accept-all"><button class="primary">Accept all {len(ready)}</button></form>
+<table><tr><th>Screenshot</th><th>Game</th><th>Screen</th><th>What to do</th></tr>{rows}</table></div>""")
+        if waiting:
+            rows = "".join(f'<tr><td>{link(x)}</td><td>{x["game"]}</td><td class="muted">uploaded {x["uploaded_at"]}</td></tr>'
+                           for x in waiting)
+            parts.append(f"""<div class="card"><h3 style="margin-top:0">Waiting for Claude: {len(waiting)}</h3>
+<p class="muted">Tell Claude in your project thread that there are new screenshots. Once they are read they move
+up to "Needs you". If one is a mistake, open it and reject it.</p><table>{rows}</table></div>""")
+        if not ready and not waiting:
+            parts.append('<div class="card">All caught up: nothing needs you.</div>')
+        if finished:
+            rows = "".join(
+                f'<tr><td>{link(x)}</td><td>{x["game"]}</td><td>{kind(x)}</td><td>'
+                + (f'<span class="pill already">accepted, {x["rows_added"]} new rows</span>' if x["status"] == "accepted"
+                   else '<span class="pill bad">rejected</span>') + '</td></tr>' for x in finished)
+            parts.append(f'<details class="card"><summary>Done: {len(finished)} screenshots</summary>'
+                         f'<table><tr><th>Screenshot</th><th>Game</th><th>Screen</th><th>Result</th></tr>{rows}</table></details>')
+
         return page("Wealth tracker", f"""
-<div class="card"><h2 style="margin-top:0">Upload screenshots</h2>
+<div class="card"><p style="margin-top:0"><b>{s['fills']} trades</b> in the ledger.</p>
 <form action="/upload" method="post" enctype="multipart/form-data">
 <p><input type="file" name="files" multiple accept="image/png,image/jpeg,image/webp" required></p>
 <p><label>Game <select name="game">{options}</select></label>
 &nbsp; <label>Taken at (for order screens) <input type="datetime-local" name="captured_at"></label></p>
 <button class="primary">Upload</button></form>
 <p class="muted">The same image uploaded twice is stored once.</p></div>
-<div class="card"><p>{s['fills']} trades in the ledger, {s['to_review']} screenshots to review,
-{s['waiting']} waiting to be read.</p>{table}</div>""")
+{"".join(parts)}""")
+
+    @app.post("/accept-all")
+    def accept_all():
+        added, count = 0, 0
+        for shot in sorted(ledger.screenshots("read"), key=lambda x: x["filename"]):
+            added += ledger.accept(shot["hash"])
+            count += 1
+        msg = f"Accepted {count} screenshot{'s' if count != 1 else ''}: {added} new rows added."
+        return RedirectResponse(f"/?done={quote(msg)}", status_code=303)
 
     @app.post("/upload")
     async def upload(files: list[UploadFile] = File(...), game: str = Form(...), captured_at: str = Form("")):
@@ -121,7 +158,8 @@ def create_app(data_dir: Path) -> FastAPI:
             return page(shot["filename"], f"""<div class="split"><div>{img}</div><div class="card">
 <h2 style="margin-top:0">Not read yet</h2>
 <p>Ask Claude in your project thread to read it. The reading is saved as
-<code>{escape(str(ledger.raw_path(h)))}</code>, then this page shows every row for review.</p>{read_button}</div></div>""")
+<code>{escape(str(ledger.raw_path(h)))}</code>, then this page shows every row for review.</p>{read_button}
+<form method="post" action="/review/{h}/reject"><button>Reject: not needed</button></form></div></div>""")
         return page(shot["filename"], f'<div class="split"><div>{img}</div><div>{_review_panel(h, view)}</div></div>')
 
     @app.post("/review/{h}/read")

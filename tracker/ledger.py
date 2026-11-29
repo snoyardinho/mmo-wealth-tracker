@@ -165,6 +165,13 @@ class Ledger:
             with self.db:
                 self.db.executemany("UPDATE screenshots SET status = 'read' WHERE hash = ?", ready)
 
+    def reading_screen(self, h: str) -> str | None:
+        """Which screen the saved reading says this is, before it is accepted."""
+        try:
+            return json.loads(self.raw_path(h).read_text()).get("screen")
+        except (OSError, ValueError):
+            return None
+
     def image_path(self, h: str) -> Path:
         return next(self.dir.joinpath("images").glob(f"{h}.*"))
 
