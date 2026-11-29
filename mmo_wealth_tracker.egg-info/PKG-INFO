@@ -1,0 +1,13 @@
+Metadata-Version: 2.4
+Name: mmo-wealth-tracker
+Version: 0.2.0
+Summary: Track MMO market trading and wealth from screenshots
+Requires-Python: >=3.11
+Requires-Dist: anthropic>=2.13
+Requires-Dist: pyyaml>=6
+Requires-Dist: fastapi>=0.115
+Requires-Dist: uvicorn>=0.30
+Requires-Dist: python-multipart>=0.0.9
+Provides-Extra: dev
+Requires-Dist: pytest>=8; extra == "dev"
+Requires-Dist: httpx>=0.27; extra == "dev"

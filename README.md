@@ -83,3 +83,22 @@ code, so every later game benefits.
 - [x] Answer files for 7 EVE samples (228 rows), still to be confirmed by hand
 - [x] `.raw.json` path for reading without an API key; `history-06` passes through it
 - [x] All 7 samples read without the API and passing (`reports/golden-eve.md`)
+
+## Using it day to day (milestone 2)
+
+```
+python -m pip install -e .
+python -m tracker serve          # open http://127.0.0.1:8000
+```
+
+1. Upload screenshots on the home page (pick the game; for an orders screen, give the time you took it).
+   The same image uploaded twice is stored once.
+2. Each screenshot waits to be read. Ask Claude in the project thread to read it; the reading is
+   saved under `data/raw/<hash>.json`. (With an API key set, a "Read with the API" button appears.)
+3. Open the screenshot's review page: the image sits beside every row read from it. Rows already in
+   the ledger are greyed out, flagged rows are highlighted, cut-off rows are skipped.
+4. Accept adds only the new rows. Overlapping pages and re-captured pages never double count, while
+   real identical trades are kept. Orders screenshots also list modified, new and gone orders compared
+   with the previous one.
+
+Everything lives in `data/` (SQLite ledger, images, readings), which git ignores.
