@@ -1,0 +1,175 @@
+"""Rank items for a passive trader: what earns the most per day for the ISK it ties up.
+
+Everything comes from the ledger (fills and orders snapshots). For each item:
+
+- buy price: your average buy fill, or else your current buy order's price
+- sell price: your average sell fill, or else your current sell order's price
+- margin per unit after fees: sell * (1 - broker - tax) - buy * (1 + broker)
+  (buy orders and sell orders both pay the broker fee; sales tax is paid on sells)
+- sold per day: units sold / days the ledger covers
+- profit per day: margin per unit * sold per day
+- ISK tied up: open buy orders (remaining * price) + open sell orders (remaining * buy price),
+  from the newest orders snapshot; without one, a week of sales at the buy price
+- weekly return: profit per week / ISK tied up
+- price changes: how often your orders for the item were modified between snapshots.
+  Each change costs a check-in and a fee, so frequent changes push an item down.
+
+Verdict: keep (good margin and it sells), watch (thin margin, few sales, or many price
+changes), drop (loses money after fees), or not enough data.
+"""
+
+from __future__ import annotations
+
+from collections import defaultdict
+from dataclasses import dataclass, field
+from datetime import datetime
+from decimal import Decimal
+
+from .ledger import ORDER_KEY, Ledger
+
+KEEP_MARGIN = 0.10      # at least 10% after fees
+WATCH_MARGIN = 0.03     # under 3% after fees is not worth a check-in
+MIN_SALES = 2           # sell fills needed before trusting the numbers
+MAX_CHANGES_PER_WEEK = 7
+
+
+@dataclass
+class ItemRank:
+    item: str
+    bought: int = 0
+    sold: int = 0
+    buy_fills: int = 0
+    sell_fills: int = 0
+    buy_total: Decimal = Decimal(0)
+    sell_total: Decimal = Decimal(0)
+    buy_price: Decimal | None = None
+    sell_price: Decimal | None = None
+    buy_price_from: str = ""
+    sell_price_from: str = ""
+    margin: Decimal | None = None
+    margin_pct: float | None = None
+    sold_per_day: float = 0.0
+    profit_per_day: Decimal | None = None
+    tied_up: Decimal = Decimal(0)
+    weekly_return: float | None = None
+    price_changes: int = 0
+    changes_per_week: float = 0.0
+    locations: set[str] = field(default_factory=set)
+    verdict: str = ""
+    reason: str = ""
+
+
+def current_fees(ledger: Ledger, game: str) -> tuple[Decimal, Decimal]:
+    fees = sorted(ledger.adapter(game).fees, key=lambda f: f["since"])
+    today = datetime.now().strftime("%Y-%m-%d")
+    live = [f for f in fees if f["since"] <= today] or fees
+    if not live:
+        return Decimal(0), Decimal(0)
+    f = live[-1]
+    return Decimal(str(f["broker_fee_pct"])) / 100, Decimal(str(f["sales_tax_pct"])) / 100
+
+
+def rank(ledger: Ledger, game: str) -> dict:
+    broker, tax = current_fees(ledger, game)
+    ignored = ledger.ignored(game)
+    fills = ledger.fills(game, limit=1_000_000)
+    items: dict[str, ItemRank] = {}
+
+    times = [datetime.strptime(f["time"], "%Y-%m-%d %H:%M") for f in fills]
+    days = max((max(times) - min(times)).total_seconds() / 86400, 1.0) if times else 1.0
+
+    for f in fills:
+        r = items.setdefault(f["item"], ItemRank(f["item"]))
+        r.locations.add(f["location"].split(" - ")[0])
+        if f["side"] == "buy":
+            r.bought += f["quantity"]
+            r.buy_total += Decimal(f["total"])
+            r.buy_fills += 1
+        else:
+            r.sold += f["quantity"]
+            r.sell_total += Decimal(f["total"])
+            r.sell_fills += 1
+
+    # Orders: the newest snapshot gives current prices and ISK tied up; all snapshots give price changes.
+    snaps = ledger.order_snapshots(game)
+    latest_at = snaps[-1]["captured_at"] if snaps else None
+    latest = [s for s in snaps if s["captured_at"] == latest_at]
+    by_time: dict[str, list] = defaultdict(list)
+    for s in snaps:
+        by_time[s["captured_at"]].append(s)
+    last_price: dict[tuple, Decimal] = {}
+    for at in sorted(by_time):
+        for s in by_time[at]:
+            key = tuple(s[k] for k in ORDER_KEY)
+            price = Decimal(s["price"])
+            if key in last_price and last_price[key] != price:
+                items.setdefault(s["item"], ItemRank(s["item"])).price_changes += 1
+            last_price[key] = price
+    snap_days = 1.0
+    if len(by_time) > 1:
+        first, last = (datetime.strptime(t[:16], "%Y-%m-%d %H:%M") for t in (min(by_time), max(by_time)))
+        snap_days = max((last - first).total_seconds() / 86400, 1.0)
+
+    open_orders: dict[str, list] = defaultdict(list)
+    for s in latest:
+        items.setdefault(s["item"], ItemRank(s["item"]))
+        open_orders[s["item"]].append(s)
+
+    for r in items.values():
+        orders = open_orders.get(r.item, [])
+        buy_orders = [o for o in orders if o["side"] == "buy"]
+        sell_orders = [o for o in orders if o["side"] == "sell"]
+        if r.bought:
+            r.buy_price, r.buy_price_from = r.buy_total / r.bought, "your buys"
+        elif buy_orders:
+            r.buy_price, r.buy_price_from = Decimal(buy_orders[0]["price"]), "your buy order"
+        if r.sold:
+            r.sell_price, r.sell_price_from = r.sell_total / r.sold, "your sales"
+        elif sell_orders:
+            r.sell_price, r.sell_price_from = Decimal(sell_orders[0]["price"]), "your sell order"
+
+        r.sold_per_day = r.sold / days
+        if r.buy_price and r.sell_price:
+            cost = r.buy_price * (1 + broker)
+            r.margin = r.sell_price * (1 - broker - tax) - cost
+            r.margin_pct = float(r.margin / cost)
+            r.profit_per_day = r.margin * Decimal(str(r.sold_per_day)) if r.sold else None
+
+        for o in buy_orders:
+            r.tied_up += o["remaining_quantity"] * Decimal(o["price"])
+        for o in sell_orders:
+            r.tied_up += o["remaining_quantity"] * (r.buy_price or Decimal(o["price"]))
+        if not orders and r.buy_price:
+            r.tied_up = r.buy_price * Decimal(str(r.sold_per_day * 7))
+        if r.profit_per_day is not None and r.tied_up > 0:
+            r.weekly_return = float(r.profit_per_day * 7 / r.tied_up)
+        r.changes_per_week = r.price_changes / snap_days * 7
+        r.verdict, r.reason = _verdict(r)
+
+    ranked = sorted((r for r in items.values() if r.item not in ignored),
+                    key=lambda r: (_order[r.verdict], -(r.profit_per_day or Decimal(-10**18))))
+    hidden = sorted((r for r in items.values() if r.item in ignored), key=lambda r: r.item)
+    return {"items": ranked, "ignored": hidden, "days": days, "broker": broker, "tax": tax,
+            "snapshots": len(by_time), "latest_snapshot": latest_at}
+
+
+_order = {"keep": 0, "watch": 1, "not enough data": 2, "drop": 3}
+
+
+def _verdict(r: ItemRank) -> tuple[str, str]:
+    if r.margin is None:
+        missing = "a buy price" if r.buy_price is None else "a sell price"
+        return "not enough data", f"No {missing} yet: it shows up once you have one in a screenshot."
+    if r.margin <= 0:
+        return "drop", "Loses money after fees at these prices."
+    if r.margin_pct < WATCH_MARGIN:
+        return "drop", f"Only {r.margin_pct:.0%} after fees: not worth a check-in."
+    if r.sell_fills == 0:
+        return "watch", "Good margin on paper, but nothing sold yet."
+    if r.sell_fills < MIN_SALES:
+        return "watch", "Good on paper, but sold only once so far."
+    if r.changes_per_week > MAX_CHANGES_PER_WEEK:
+        return "watch", f"Repriced {r.changes_per_week:.0f} times a week: too much upkeep for passive play."
+    if r.margin_pct < KEEP_MARGIN:
+        return "watch", f"{r.margin_pct:.0%} after fees: thin, keep an eye on it."
+    return "keep", f"{r.margin_pct:.0%} after fees and it sells steadily."

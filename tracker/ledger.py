@@ -60,6 +60,11 @@ CREATE TABLE IF NOT EXISTS order_snapshots (
     expires_in TEXT,
     screenshot TEXT NOT NULL REFERENCES screenshots(hash)
 );
+CREATE TABLE IF NOT EXISTS ignored_items (   -- personal trades (e.g. selling your own ships) kept out of the ranking
+    game TEXT NOT NULL,
+    item TEXT NOT NULL,
+    PRIMARY KEY (game, item)
+);
 """
 
 FILL_KEY = ("time", "item", "side", "quantity", "total", "location")
@@ -295,6 +300,20 @@ class Ledger:
                             (_now(), h))
 
     # --- reading the ledger ----------------------------------------------------------------
+
+    def ignored(self, game: str) -> set[str]:
+        return {r[0] for r in self.db.execute("SELECT item FROM ignored_items WHERE game = ?", (game,))}
+
+    def set_ignored(self, game: str, item: str, ignore: bool) -> None:
+        with self.db:
+            if ignore:
+                self.db.execute("INSERT OR IGNORE INTO ignored_items (game, item) VALUES (?, ?)", (game, item))
+            else:
+                self.db.execute("DELETE FROM ignored_items WHERE game = ? AND item = ?", (game, item))
+
+    def order_snapshots(self, game: str) -> list[sqlite3.Row]:
+        return self.db.execute("SELECT * FROM order_snapshots WHERE game = ? ORDER BY captured_at, id",
+                               (game,)).fetchall()
 
     def fills(self, game: str, limit: int = 500) -> list[sqlite3.Row]:
         return self.db.execute("SELECT * FROM fills WHERE game = ? ORDER BY time DESC, id LIMIT ?",

@@ -154,3 +154,29 @@ def test_reading_dropped_into_raw_folder_is_picked_up(ledger):
     reading = json.loads(HISTORY[0].with_name("history-01.raw.json").read_text())
     ledger.raw_path(h).write_text(json.dumps({"screen": reading["screen"], "raw": reading["raw"]}))
     assert [s["status"] for s in ledger.screenshots()] == ["read"]
+
+
+def test_ranking_keeps_profitable_items_and_hides_personal_trades(ledger):
+    from tracker.rank import rank
+    for image in HISTORY:
+        ledger.accept(_add(ledger, image))
+    ledger.accept(_add(ledger, SAMPLES / "orders-01.png", captured_at="2026-11-23 04:13:47"))
+    ledger.set_ignored("eve", "Hawk", True)
+    r = rank(ledger, "eve")
+    by_item = {it.item: it for it in r["items"]}
+    ogre = by_item["Ogre I"]
+    assert ogre.verdict == "keep" and ogre.margin > 0
+    # Scourge Precision Heavy Missile has no buy fills in the window: cost comes from the buy order.
+    assert by_item["Scourge Precision Heavy Missile"].buy_price_from == "your buy order"
+    assert "Hawk" not in by_item and [it.item for it in r["ignored"]] == ["Hawk"]
+    assert r["items"][0].verdict == "keep"
+
+
+def test_ranking_page(tmp_path):
+    client = TestClient(create_app(tmp_path / "data"))
+    ledger = Ledger(tmp_path / "data")
+    ledger.accept(_add(ledger, HISTORY[0]))
+    page = client.get("/rank")
+    assert page.status_code == 200 and "Which items to focus on" in page.text
+    client.post("/rank/ignore", data={"game": "eve", "item": "Ogre I", "ignore": "1"})
+    assert "Hidden as personal trades" in client.get("/rank").text

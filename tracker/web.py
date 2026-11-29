@@ -34,6 +34,8 @@ th { color:var(--quiet); font-weight:500; }
 td.num { text-align:right; font-variant-numeric: tabular-nums; white-space:nowrap; }
 td:first-child { white-space:nowrap; }
 .pill { display:inline-block; padding:1px 8px; border-radius:10px; font-size:12px; border:1px solid var(--line); }
+.keep { color:var(--good); border-color:var(--good); } .watch { color:var(--warn); border-color:var(--warn); } .drop { color:var(--bad); border-color:var(--bad); }
+button.link { border:none; background:none; padding:0; color:var(--quiet); text-decoration:underline; font-size:12px; }
 .new { color:var(--good); } .already { color:var(--quiet); } .flag { color:var(--warn); } .bad { color:var(--bad); }
 tr.flagged td { background: color-mix(in srgb, var(--warn) 12%, transparent); }
 tr.dup td { color:var(--quiet); }
@@ -52,7 +54,7 @@ def page(title: str, body: str) -> HTMLResponse:
     return HTMLResponse(f"""<!doctype html><html lang="en"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1"><title>{escape(title)}</title>
 <style>{STYLE}</style></head><body><header><a href="/">Wealth tracker</a>
-<nav><a href="/">Screenshots</a><a href="/ledger">Ledger</a></nav></header><main>{body}</main></body></html>""")
+<nav><a href="/">Screenshots</a><a href="/rank">Ranking</a><a href="/ledger">Ledger</a></nav></header><main>{body}</main></body></html>""")
 
 
 def create_app(data_dir: Path) -> FastAPI:
@@ -135,6 +137,16 @@ def create_app(data_dir: Path) -> FastAPI:
         ledger.reject(h)
         return RedirectResponse("/", status_code=303)
 
+    @app.get("/rank", response_class=HTMLResponse)
+    def rank_page(game: str = "eve"):
+        from .rank import rank
+        return page("Ranking", _rank_page(game, rank(ledger, game)))
+
+    @app.post("/rank/ignore")
+    def ignore(game: str = Form(...), item: str = Form(...), ignore: str = Form("1")):
+        ledger.set_ignored(game, item, ignore == "1")
+        return RedirectResponse(f"/rank?game={game}", status_code=303)
+
     @app.get("/ledger", response_class=HTMLResponse)
     def ledger_page(game: str = "eve"):
         rows = "".join(
@@ -203,3 +215,61 @@ def _review_panel(h: str, view: dict) -> str:
     return (f'<div class="card"><h2 style="margin-top:0">{escape(shot["filename"])}</h2>'
             f'<p>{escape(screen.name)} screen. {", ".join(summary)}.</p>{actions}</div>{changes}'
             f'<div class="card"><table><tr>{head}</tr>{"".join(body)}</table></div>')
+
+
+def _isk(v) -> str:
+    if v is None:
+        return "-"
+    v = float(v)
+    for unit, size in (("B", 1e9), ("M", 1e6), ("k", 1e3)):
+        if abs(v) >= size:
+            return f"{v / size:,.1f}{unit}"
+    return f"{v:,.0f}" if abs(v) >= 10 else f"{v:,.2f}"
+
+
+def _rank_page(game: str, r: dict) -> str:
+    def ignore_form(item: str, on: bool) -> str:
+        return (f'<form method="post" action="/rank/ignore" style="display:inline">'
+                f'<input type="hidden" name="game" value="{escape(game)}"><input type="hidden" name="item" value="{escape(item)}">'
+                f'<input type="hidden" name="ignore" value="{"1" if on else "0"}">'
+                f'<button class="link">{"personal, hide" if on else "show again"}</button></form>')
+
+    rows = []
+    for it in r["items"]:
+        pct = f"{it.margin_pct:.0%}" if it.margin_pct is not None else "-"
+        wk = f"{it.weekly_return:.0%}" if it.weekly_return is not None else "-"
+        rows.append(
+            f'<tr><td><span class="pill {it.verdict.split()[0]}">{it.verdict}</span></td><td>{escape(it.item)}</td>'
+            f'<td class="num">{_isk(it.buy_price)}</td><td class="num">{_isk(it.sell_price)}</td>'
+            f'<td class="num">{pct}</td><td class="num">{_isk(it.profit_per_day)}</td>'
+            f'<td class="num">{it.sold_per_day:,.1f}</td><td class="num">{_isk(it.tied_up)}</td><td class="num">{wk}</td>'
+            f'<td class="num">{f"{it.changes_per_week:,.0f}" if r["snapshots"] > 1 else "-"}</td>'
+            f'<td class="muted">{escape(it.reason)} {ignore_form(it.item, True)}</td></tr>')
+    keep = [it for it in r["items"] if it.verdict == "keep"]
+    winners = ""
+    if keep:
+        lo, hi = min(it.buy_price for it in keep), max(it.buy_price for it in keep)
+        best = sorted(keep, key=lambda it: -(it.weekly_return or 0))[:3]
+        winners = (f'<div class="card"><b>What your best items have in common</b><p>{len(keep)} items to keep. '
+                   f'They cost {_isk(lo)} to {_isk(hi)} ISK each, and make {min(it.margin_pct for it in keep):.0%} '
+                   f'to {max(it.margin_pct for it in keep):.0%} after fees. Best return on the ISK they tie up: '
+                   + ", ".join(f'{escape(it.item)} ({it.weekly_return:.0%} a week)' for it in best if it.weekly_return)
+                   + '. To find more like them, look at close relatives of these items (other damage types, '
+                     'sizes and faction versions) and check the same things: a gap between buy and sell orders of '
+                     'at least 15%, and enough daily volume that your order fills within a day or two.</p></div>')
+    hidden = ""
+    if r["ignored"]:
+        hidden = ('<div class="card muted"><b>Hidden as personal trades:</b> '
+                  + ", ".join(f'{escape(it.item)} {ignore_form(it.item, False)}' for it in r["ignored"]) + '</div>')
+    snap = (f'{r["snapshots"]} orders screenshot{"s" if r["snapshots"] != 1 else ""}, newest {r["latest_snapshot"]}'
+            if r["snapshots"] else "no orders screenshot yet")
+    return f"""<div class="card"><h2 style="margin-top:0">Which items to focus on ({escape(game)})</h2>
+<p>Best first: items to <b>keep</b> trading, sorted by profit per day. Based on {r["days"]:.1f} days of trades and {snap}.
+Fees assumed: broker {float(r["broker"]):.1%} on every order, sales tax {float(r["tax"]):.1%} on sales.</p>
+<p class="muted">Margin = what you keep per unit after fees, compared with what you paid. Profit per day = margin times
+units sold per day. ISK tied up = your open orders. Weekly return = a week's profit divided by the ISK tied up: the
+best measure for growing wealth passively. Price changes = how often you repriced an order (needs two or more orders
+screenshots).</p></div>{winners}
+<div class="card"><table><tr><th>Verdict</th><th>Item</th><th>Buy</th><th>Sell</th><th>Margin</th><th>Profit/day</th>
+<th>Sold/day</th><th>ISK tied up</th><th>Weekly return</th><th>Price changes/wk</th><th>Why</th></tr>
+{"".join(rows)}</table></div>{hidden}"""
