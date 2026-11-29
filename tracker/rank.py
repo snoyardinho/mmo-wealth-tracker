@@ -50,6 +50,7 @@ TRY_MARGIN = 0.15       # candidates need 15% after fees
 MIN_S2B_TRADES = 5      # sales into buy orders a day: below this your buy order fills slowly
 MIN_BFS_TRADES = 10     # buys from sell orders a day: below this your stock sells slowly
 MAX_MOVE_7D = 20.0      # % price move in a week: above this the spread is a crash or spike
+MAX_REAL_MARGIN = 3.0  # over 300% after fees the top buy order is a lowball that real sellers rarely hit
 LIKE_THRESHOLD = 0.34   # name similarity needed to call a candidate "like" one of your best items
 
 
@@ -304,7 +305,8 @@ def _compare_with_market(items: dict, ignored: set[str], broker: Decimal, tax: D
         mid = len(shares) // 2
         share = shares[mid] if len(shares) % 2 else (shares[mid - 1] + shares[mid]) / 2
         share = min(max(share, 0.02), 0.8)
-    pairs = [(x["m_margin"], x["your_margin"]) for x in rows if x["m_margin"] is not None and x["your_margin"] is not None]
+    pairs = [(x["m_margin"], x["your_margin"]) for x in rows if x["m_margin"] is not None and x["your_margin"] is not None
+             and x["m_margin"] <= MAX_REAL_MARGIN]
     corr = _pearson([a for a, _ in pairs], [b for _, b in pairs])
     return {"rows": rows, "share": share, "shares_used": len(shares), "correlation": corr, "pairs": len(pairs)}
 
@@ -347,6 +349,9 @@ def _candidate_verdict(r: ItemRank) -> tuple[str, str]:
     s2b, bfs = r.m_trades_per_day
     if bfs == 0:
         return "skip", "Nobody buys it from sell orders, so you could not sell it."
+    if r.m_margin_pct > MAX_REAL_MARGIN:
+        return "skip", (f"{r.m_margin_pct:.0%} after fees is not real: the top buy order is a lowball, and a "
+                        "buy order at a normal price would not get these fills.")
     if r.m_margin_pct < TRY_MARGIN:
         return "skip", f"Only {r.m_margin_pct:.0%} after fees."
     if r.m_move_7d > MAX_MOVE_7D:

@@ -259,3 +259,17 @@ def test_accept_all_never_duplicates(tmp_path):
     assert "Accepted 7 screenshots: 197 new rows added." in page.text
     assert ledger.stats()["fills"] == 197
     assert "All caught up" in page.text
+
+
+def test_lowball_buy_orders_are_not_candidates(ledger, tmp_path):
+    from tracker.rank import rank
+    raw = {"sections": [{"name": "Amarr VIII (Oris) - Emperor Family Academy", "rows": [
+        {"commodity": "Small Memetic Algorithm Bank I", "buy_price": "7,93", "sell_price": "66.790,00", "avg_trades": "40",
+         "avg_isk_traded": "3.371.727", "buy_change_7d": "0,0", "sell_change_7d": "-7,2", "s2b_volume": "16",
+         "s2b_trades": "12", "bfs_volume": "20", "bfs_trades": "13", "partial": False}]}]}
+    h, _ = ledger.add_screenshot("eve", (SAMPLES / "market-01.png").read_bytes() + b"lowball", "scan.png")
+    ledger.save_reading(h, "market_scan", raw)
+    ledger.accept(h)
+    r = rank(ledger, "eve")
+    assert not r["to_try"]
+    assert "lowball" in r["skipped"][0].reason
