@@ -231,12 +231,15 @@ def _isk(v) -> str:
     return f"{v:,.0f}" if abs(v) >= 10 else f"{v:,.2f}"
 
 
+def _pct1(v) -> str:
+    return "-" if v is None else f"{v:.1%}"
+
+
 def _pct(v) -> str:
     return "-" if v is None else f"{v:.0%}"
 
 
 def _rank_page(game: str, r: dict) -> str:
-    from .rank import MARKET_SHARE
 
     def ignore_form(item: str, on: bool) -> str:
         return (f'<form method="post" action="/rank/ignore" style="display:inline">'
@@ -292,6 +295,37 @@ def _rank_page(game: str, r: dict) -> str:
 
     unknown_block = (f'<details class="card"><summary>{len(unknown)} items you traded without enough data yet</summary>'
                      f'<table>{"".join(unknown)}</table></details>') if unknown else ""
+    share_text = (f'{r["share"]:.0%} (your real share, measured below)' if r["share_measured"]
+                  else f'{r["share"]:.0%} (a guess until two of your items are scanned)')
+    c = r["compare"]
+    if c["rows"]:
+        def sp(v):
+            return "-" if v is None else f"{v:+.0%}"
+        crow = "".join(
+            f'<tr><td>{escape(x["item"])}</td><td class="num">{_pct(x["m_margin"])}</td><td class="num">{_pct(x["your_margin"])}</td>'
+            f'<td class="num">{sp(x["buy_vs_market"])}</td><td class="num">{sp(x["sell_vs_market"])}</td>'
+            f'<td class="num">{_pct1(x["buy_share"])}</td>'
+            f'<td class="num">{_pct1(x["sell_share"])}</td></tr>'
+            for x in c["rows"])
+        if c["correlation"] is not None:
+            corr = (f' Across {c["pairs"]} items, the market margin and your margin move together with a correlation of '
+                    f'{c["correlation"]:.2f} (1 = perfectly, 0 = not at all).')
+        else:
+            corr = ' Correlation needs at least 3 items that you trade and that were scanned.'
+        compare = (f'<div class="card"><h3 style="margin-top:0">Adam4EVE versus your real results</h3><p class="muted">'
+                   f'Items you trade that also appear in a market scan. Buy/sell vs market: how your average prices compare '
+                   f'with the scanned ones (minus = cheaper). Your share: your units a day as a part of all units sold into '
+                   f'buy orders (buys) or bought from sell orders (sales). Your trades and the scan cover different days, so '
+                   f'treat it as a rough guide.{corr}</p><table><tr><th>Item</th><th>Market margin</th><th>Your margin</th>'
+                   f'<th>Your buy vs market</th><th>Your sell vs market</th><th>Your share of buys</th><th>Your share of sales</th>'
+                   f'</tr>{crow}</table>'
+                   + ('' if c["shares_used"] >= 2 else
+                      '<p class="muted">Only one of your items is in the scans so far. Scan the market groups you trade in '
+                      '(like Heavy Missiles) so more of your items line up and the estimates use your real share.</p>')
+                   + '</div>')
+    else:
+        compare = ('<div class="card muted"><b>Adam4EVE versus your real results:</b> none of your items are in a market scan '
+                   'yet. Scan the market groups you trade in, like Heavy Missiles.</div>')
     keep = [it for it in r["items"] if it.verdict == "keep"]
     profile = ""
     if keep:
@@ -321,8 +355,8 @@ newest market scan: margin after fees, trades a day filling buy orders / sell or
 {profile}
 <div class="card"><h3 style="margin-top:0">Items to try</h3><p class="muted">From your market scans: at least 15% after
 fees, at least 5 trades a day into buy orders and 10 from sell orders, and no price move over 20% this week. Profit
-and ISK needed assume you win {MARKET_SHARE:.0%} of the daily trade. Start with one small order each.</p>{try_table}</div>
-{skipped}
+and ISK needed assume you win {share_text} of the daily trade. Start with one small order each.</p>{try_table}</div>
+{skipped}{compare}
 <div class="card"><h3 style="margin-top:0">Your items</h3><table><tr><th>Verdict</th><th>Item</th><th>Margin</th>
 <th>Profit/day</th><th>ISK tied up</th><th>Weekly return</th><th>Price changes/wk</th><th>Market now</th><th>Why</th></tr>
 {"".join(mine)}</table></div>

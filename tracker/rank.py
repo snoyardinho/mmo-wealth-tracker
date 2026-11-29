@@ -184,8 +184,14 @@ def rank(ledger: Ledger, game: str) -> dict:
         if r.profit_per_day is not None and r.tied_up > 0:
             r.weekly_return = float(r.profit_per_day * 7 / r.tied_up)
         r.changes_per_week = r.price_changes / snap_days * 7
+
+    # Adam4EVE (market) versus what you actually did, on items you trade that were scanned.
+    compare = _compare_with_market(items, ignored, broker, tax, days)
+    share = compare["share"] if compare["share"] is not None else MARKET_SHARE
+
+    for r in items.values():
         if r.market:
-            _market_numbers(r, broker, tax)
+            _market_numbers(r, broker, tax, share)
         if r.traded:
             r.verdict, r.reason = _verdict(r)
             _market_check(r)
@@ -213,7 +219,8 @@ def rank(ledger: Ledger, game: str) -> dict:
                               " FROM market_scans WHERE game = ?", (game,)).fetchone()
     return {"items": mine, "to_try": to_try, "skipped": skipped, "ignored": hidden, "days": days,
             "broker": broker, "tax": tax, "snapshots": len(by_time), "latest_snapshot": latest_at,
-            "families": _families(winners), "market_scans": scans[0], "latest_scan": scans[1],
+            "families": _families(winners), "compare": compare, "share": share,
+            "share_measured": compare["share"] is not None, "market_scans": scans[0], "latest_scan": scans[1],
             "scanned_items": scans[2]}
 
 
@@ -249,7 +256,60 @@ def _families(winners: list[ItemRank]) -> list[tuple[str, int]]:
     return sorted(((f, n) for f, n in counts.items() if n >= 2), key=lambda x: -x[1])
 
 
-def _market_numbers(r: ItemRank, broker: Decimal, tax: Decimal) -> None:
+def _margin_pct(buy: Decimal, sell: Decimal, broker: Decimal, tax: Decimal) -> float | None:
+    cost = buy * (1 + broker)
+    return float((sell * (1 - broker - tax) - cost) / cost) if cost else None
+
+
+def _pearson(xs: list[float], ys: list[float]) -> float | None:
+    n = len(xs)
+    if n < 3:
+        return None
+    mx, my = sum(xs) / n, sum(ys) / n
+    sx = sum((x - mx) ** 2 for x in xs) ** 0.5
+    sy = sum((y - my) ** 2 for y in ys) ** 0.5
+    if not sx or not sy:
+        return None
+    return sum((x - mx) * (y - my) for x, y in zip(xs, ys)) / (sx * sy)
+
+
+def _compare_with_market(items: dict, ignored: set[str], broker: Decimal, tax: Decimal, days: float) -> dict:
+    """For items you trade that a market scan covers: market numbers next to yours.
+
+    - margin: the market's margin after fees today versus the margin you actually made
+    - prices: how far your average buy and sell prices sit from the market's
+    - share: your units sold per day as a part of everything bought from sell orders (BfS),
+      and your units bought per day as a part of everything sold into buy orders (S2B).
+      The median share across items replaces the assumed MARKET_SHARE in the estimates.
+    """
+    rows = []
+    for r in items.values():
+        if not r.traded or not r.market or r.item in ignored:
+            continue
+        m = r.market
+        m_buy, m_sell = Decimal(m["buy_price"]), Decimal(m["sell_price"])
+        row = {"item": r.item, "m_margin": _margin_pct(m_buy, m_sell, broker, tax), "your_margin": r.margin_pct,
+               "buy_vs_market": float(r.buy_price / m_buy - 1) if r.buy_price and r.bought else None,
+               "sell_vs_market": float(r.sell_price / m_sell - 1) if r.sell_price and r.sold else None,
+               "sell_share": None, "buy_share": None}
+        if r.sold and m["bfs_volume"]:
+            row["sell_share"] = (r.sold / days) / m["bfs_volume"]
+        if r.bought and m["s2b_volume"]:
+            row["buy_share"] = (r.bought / days) / m["s2b_volume"]
+        rows.append(row)
+    rows.sort(key=lambda x: x["item"])
+    shares = sorted(min(x["sell_share"], 1.0) for x in rows if x["sell_share"])
+    share = None
+    if len(shares) >= 2:
+        mid = len(shares) // 2
+        share = shares[mid] if len(shares) % 2 else (shares[mid - 1] + shares[mid]) / 2
+        share = min(max(share, 0.02), 0.8)
+    pairs = [(x["m_margin"], x["your_margin"]) for x in rows if x["m_margin"] is not None and x["your_margin"] is not None]
+    corr = _pearson([a for a, _ in pairs], [b for _, b in pairs])
+    return {"rows": rows, "share": share, "shares_used": len(shares), "correlation": corr, "pairs": len(pairs)}
+
+
+def _market_numbers(r: ItemRank, broker: Decimal, tax: Decimal, share: float = MARKET_SHARE) -> None:
     m = r.market
     buy, sell = Decimal(m["buy_price"]), Decimal(m["sell_price"])
     cost = buy * (1 + broker)
@@ -258,7 +318,7 @@ def _market_numbers(r: ItemRank, broker: Decimal, tax: Decimal) -> None:
     r.m_units_per_day = min(m["s2b_volume"] or 0, m["bfs_volume"] or 0)
     r.m_trades_per_day = (m["s2b_trades"] or 0, m["bfs_trades"] or 0)
     r.m_move_7d = max(abs(float(m["buy_change_7d"] or 0)), abs(float(m["sell_change_7d"] or 0)))
-    units = Decimal(str(r.m_units_per_day * MARKET_SHARE))
+    units = Decimal(str(r.m_units_per_day * share))
     r.est_profit_per_day = margin * units
     r.est_isk_needed = buy * units
     if r.est_isk_needed > 0:

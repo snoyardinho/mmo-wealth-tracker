@@ -213,3 +213,35 @@ def test_ranking_with_market_scans(ledger):
     assert r["families"][0][0] == "Heavy Missile"
     mine = {it.item: it for it in r["items"]}
     assert mine["Caldari Navy Scourge Heavy Missile"].market is not None
+
+
+def test_market_versus_your_results_measures_your_share(ledger, tmp_path):
+    from tracker.rank import rank
+    for image in HISTORY:
+        ledger.accept(_add(ledger, image))
+
+    def row(item, buy, sell, s2b, bfs):
+        return {"commodity": item, "buy_price": buy, "sell_price": sell, "avg_trades": "50", "avg_isk_traded": "1.000",
+                "buy_change_7d": "0,0", "sell_change_7d": "0,0", "s2b_volume": s2b, "s2b_trades": "20",
+                "bfs_volume": bfs, "bfs_trades": "20", "partial": False}
+
+    raw = {"sections": [{"name": "Amarr VIII (Oris) - Emperor Family Academy", "rows": [
+        row("Ogre I", "60.000,00", "120.000,00", "20", "100"),           # you sold 66 in 6.3 days: ~10/day of 100
+        row("Hornet EC-300", "5.500,00", "10.000,00", "20", "70"),       # you sold 45: ~7/day of 70
+        row("Nova Rage Rocket", "28,00", "58,00", "2.000", "4.355"),     # you sold 2,731: ~435/day of 4,355
+        row("Tracking Computer II", "777.000,00", "1.298.000,00", "12", "71"),
+    ]}]}
+    image = tmp_path / "scan.png"
+    image.write_bytes((SAMPLES / "market-01.png").read_bytes() + b"x")
+    h, _ = ledger.add_screenshot("eve", image.read_bytes(), image.name)
+    ledger.save_reading(h, "market_scan", raw)
+    ledger.accept(h)
+
+    r = rank(ledger, "eve")
+    c = r["compare"]
+    assert [x["item"] for x in c["rows"]] == ["Hornet EC-300", "Nova Rage Rocket", "Ogre I"]
+    assert r["share_measured"] and 0.09 < r["share"] < 0.11
+    assert c["correlation"] is not None
+    tc = next(it for it in r["to_try"] if it.item == "Tracking Computer II")
+    # Estimates use your measured share, not the 20% guess.
+    assert abs(float(tc.est_isk_needed) - 777000 * 12 * r["share"]) < 1
