@@ -72,6 +72,45 @@ screens:
       expires_in: {from: expires_in, parse: text}
     order_key: [item, side, location, original_quantity]
 
+  market_scan:
+    makes: market_scan
+    looks_like: >-
+      A web page table titled "Buy/sell spread within a market" (from the Adam4EVE site), with a
+      header line like "Station 'Amarr VIII (Oris) - Emperor Family Academy'; Trades > 24".
+      Columns: Commodity, Spread, Spread %, Buy price, Sell price, Avg. trades, Avg. ISK traded,
+      7d Buy, 7d Sell, 7d BuyVol, 7d SellVol, S2B vol, S2B num, BfS vol, BfS num, Age.
+      Numbers use dots for thousands and a comma for decimals, like 1.234.000,00.
+    section_field: {name: location, hint: "the station named in the header line, without the quotes, or an empty string if the header line is not in the image"}
+    columns:
+      - {name: commodity, header: Commodity, hint: "the item name, with any quotes in it"}
+      - {name: buy_price, header: Buy price, hint: "copy exactly, like 1.234.000,00"}
+      - {name: sell_price, header: Sell price}
+      - {name: avg_trades, header: Avg. trades}
+      - {name: avg_isk_traded, header: Avg. ISK traded}
+      - {name: buy_change_7d, header: 7d Buy, hint: "keep the minus sign"}
+      - {name: sell_change_7d, header: 7d Sell, hint: "keep the minus sign"}
+      - {name: s2b_volume, header: S2B vol}
+      - {name: s2b_trades, header: S2B num}
+      - {name: bfs_volume, header: BfS vol}
+      - {name: bfs_trades, header: BfS num}
+    skip_columns: [Spread, Spread %, 7d BuyVol, 7d SellVol, Age]
+    fields:
+      item: {from: commodity, parse: text}
+      buy_price: {from: buy_price, parse: number, decimal: ","}
+      sell_price: {from: sell_price, parse: number, decimal: ","}
+      avg_trades: {from: avg_trades, parse: int, decimal: ","}
+      avg_isk_traded: {from: avg_isk_traded, parse: number, decimal: ","}
+      buy_change_7d: {from: buy_change_7d, parse: number, decimal: ","}
+      sell_change_7d: {from: sell_change_7d, parse: number, decimal: ","}
+      # S2B: units players sold into buy orders (what fills YOUR buy orders).
+      # BfS: units players bought from sell orders (what fills YOUR sell orders).
+      s2b_volume: {from: s2b_volume, parse: int, decimal: ","}
+      s2b_trades: {from: s2b_trades, parse: int, decimal: ","}
+      bfs_volume: {from: bfs_volume, parse: int, decimal: ","}
+      bfs_trades: {from: bfs_trades, parse: int, decimal: ","}
+    checks:
+      - name: buy_below_sell
+
 # Fee rules with the date they start, so old trades keep old rates.
 # Placeholders: replace with Rain's real rates at Amarr.
 fees:

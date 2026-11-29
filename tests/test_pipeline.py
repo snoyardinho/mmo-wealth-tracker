@@ -180,7 +180,7 @@ def test_schemas_are_strict_and_list_every_column():
         assert set(row["required"]) == set(row["properties"])
         cells = screen.instructions().split("copy these cells:")[1].split("Do not copy")[0]
         assert "Client" not in cells and "Region" not in cells
-    assert ADAPTER.classify_schema()["properties"]["screen"]["enum"] == ["transactions", "orders", "unknown"]
+    assert ADAPTER.classify_schema()["properties"]["screen"]["enum"] == ["transactions", "orders", "market_scan", "unknown"]
 
 
 def test_extractor_reads_the_json_reply():

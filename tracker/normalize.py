@@ -20,9 +20,16 @@ class ParseError(ValueError):
 _NUMBER_JUNK = re.compile(r"[^\d.\-]")
 
 
-def parse_number(text: str) -> Decimal:
-    """'-1,234,567.50 ISK' -> Decimal('-1234567.50'). Thousands separators are commas."""
-    cleaned = text.replace("−", "-").replace(",", "")
+def parse_number(text: str, decimal: str = ".") -> Decimal:
+    """'-1,234,567.50 ISK' -> Decimal('-1234567.50').
+
+    With decimal=",", the European style '1.234.567,50' is read the same way.
+    """
+    cleaned = text.replace("−", "-")
+    if decimal == ",":
+        cleaned = cleaned.replace(".", "").replace(",", ".")
+    else:
+        cleaned = cleaned.replace(",", "")
     cleaned = _NUMBER_JUNK.sub("", cleaned)
     if cleaned in ("", "-", ".", "-."):
         raise ParseError(f"no number in {text!r}")
@@ -32,8 +39,8 @@ def parse_number(text: str) -> Decimal:
         raise ParseError(f"bad number {text!r}") from e
 
 
-def parse_int(text: str) -> int:
-    value = parse_number(text)
+def parse_int(text: str, decimal: str = ".") -> int:
+    value = parse_number(text, decimal)
     if value != value.to_integral_value():
         raise ParseError(f"expected a whole number, got {text!r}")
     return int(value)
@@ -53,10 +60,11 @@ def parse_field(spec: dict[str, Any], cell: str) -> Any:
         # Game fonts and models disagree on dash characters; store a plain hyphen.
         cell = cell.replace("\u2013", "-").replace("\u2014", "-").replace("\u2212", "-")
         return " ".join(cell.split())
+    decimal = spec.get("decimal", ".")
     if kind == "int":
-        return parse_int(cell)
+        return parse_int(cell, decimal)
     if kind == "number":
-        value = parse_number(cell)
+        value = parse_number(cell, decimal)
         return abs(value) if spec.get("absolute") else value
     if kind == "datetime":
         try:
@@ -106,6 +114,8 @@ def normalize(screen: Screen, raw: dict[str, Any], source: str = "") -> dict[str
                     if section_name not in screen.sections:
                         raise ParseError(f"unknown section {section_name!r}")
                     record["side"] = screen.sections[section_name]
+                if screen.section_field:
+                    record[screen.section_field["name"]] = parse_field({"parse": "text"}, section_name)
                 for fname, expr in screen.derive.items():
                     record[fname] = _derive(expr, record)
             except (ParseError, KeyError, ZeroDivisionError) as e:

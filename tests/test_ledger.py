@@ -180,3 +180,36 @@ def test_ranking_page(tmp_path):
     assert page.status_code == 200 and "Which items to focus on" in page.text
     client.post("/rank/ignore", data={"game": "eve", "item": "Ogre I", "ignore": "1"})
     assert "Hidden as personal trades" in client.get("/rank").text
+
+
+def test_market_scan_reads_european_numbers_and_fills_in_station(ledger):
+    first = _add(ledger, SAMPLES / "market-01.png")
+    assert ledger.accept(first) == 33
+    second = _add(ledger, SAMPLES / "market-02.png")
+    view = ledger.preview(second)
+    assert view["assumed_location"] == "Amarr VIII (Oris) - Emperor Family Academy"
+    assert ledger.accept(second) == 19
+    rows = {m["item"]: m for m in ledger.market("eve")}
+    assert len(rows) == 50  # two rows overlap between the screenshots: newest kept once
+    kerr = rows["Kerr Sequencer"]
+    assert (kerr["buy_price"], kerr["sell_price"], kerr["s2b_volume"], kerr["bfs_trades"]) == ("175.2", "279", 40917, 4)
+    assert rows["Hail S"]["buy_change_7d"] == "-9"
+
+
+def test_ranking_with_market_scans(ledger):
+    from tracker.rank import rank
+    for image in HISTORY:
+        ledger.accept(_add(ledger, image))
+    for name in ("market-01", "market-02"):
+        ledger.accept(_add(ledger, SAMPLES / f"{name}.png"))
+    r = rank(ledger, "eve")
+    to_try = [it.item for it in r["to_try"]]
+    assert "Tracking Computer II" in to_try and "Cap Recharger II" in to_try
+    skipped = {it.item: it.reason for it in r["skipped"]}
+    assert "Nobody buys it" in skipped["Solis Mutanite"]
+    assert "73%" in skipped["Caldari Navy Mjolnir Heavy Missile"]
+    # Reverse-engineered from your trades: a crashed relative of a winner is named as such.
+    assert skipped["Caldari Navy Mjolnir Heavy Missile"].startswith("Looks like Mjolnir Fury Heavy Missile")
+    assert r["families"][0][0] == "Heavy Missile"
+    mine = {it.item: it for it in r["items"]}
+    assert mine["Caldari Navy Scourge Heavy Missile"].market is not None

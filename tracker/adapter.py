@@ -11,7 +11,7 @@ import yaml
 ADAPTER_DIR = Path(__file__).resolve().parent.parent / "adapters"
 
 PARSERS = {"text", "int", "number", "datetime", "sign", "ratio_first", "ratio_second"}
-MAKES = {"fill", "order_snapshot", "balance_snapshot"}
+MAKES = {"fill", "order_snapshot", "balance_snapshot", "market_scan"}
 
 
 class AdapterError(ValueError):
@@ -46,6 +46,8 @@ class Screen:
     checks: list[dict[str, Any]] = field(default_factory=list)
     row_key: list[str] = field(default_factory=list)
     order_key: list[str] = field(default_factory=list)
+    # A value shown once above the table (like the station a market table is for), read as the section name.
+    section_field: dict[str, str] | None = None
 
     def raw_row_schema(self) -> dict[str, Any]:
         props: dict[str, Any] = {c.name: {"type": "string"} for c in self.columns}
@@ -95,6 +97,8 @@ class Screen:
                 + " or ".join(f'"{s}"' for s in self.sections)
                 + ", in the order they appear."
             )
+        elif self.section_field:
+            lines.append(f'Return a single entry in "sections" with "name" set to {self.section_field["hint"]}.')
         else:
             lines.append('Return a single entry in "sections" with "name" set to "".')
         return "\n".join(lines)
@@ -145,6 +149,7 @@ def _screen(name: str, raw: dict[str, Any]) -> Screen:
             checks=raw.get("checks", []),
             row_key=raw.get("row_key", []),
             order_key=raw.get("order_key", []),
+            section_field=raw.get("section_field"),
         )
     except (KeyError, TypeError) as e:
         raise AdapterError(f"screen {name!r}: {e}") from e

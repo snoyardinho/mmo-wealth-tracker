@@ -9,6 +9,8 @@ import os
 from html import escape
 from pathlib import Path
 
+from decimal import Decimal
+
 from fastapi import FastAPI, File, Form, HTTPException, UploadFile
 from fastapi.responses import FileResponse, HTMLResponse, RedirectResponse
 
@@ -175,6 +177,8 @@ def _review_panel(h: str, view: dict) -> str:
         summary.append(f'<span class="flag">{view["flag_count"]} flagged</span>')
     if view["partial"]:
         summary.append(f'{len(view["partial"])} cut off by the image edge, skipped')
+    if view.get("assumed_location"):
+        summary.append(f'no station in the image, so assumed {escape(view["assumed_location"])}')
     if view["errors"]:
         summary.append(f'<span class="bad">{len(view["errors"])} unreadable</span>')
     cols = [c for c in screen.fields if c not in ("shown_unit_price",)] + list(screen.derive)
@@ -227,49 +231,99 @@ def _isk(v) -> str:
     return f"{v:,.0f}" if abs(v) >= 10 else f"{v:,.2f}"
 
 
+def _pct(v) -> str:
+    return "-" if v is None else f"{v:.0%}"
+
+
 def _rank_page(game: str, r: dict) -> str:
+    from .rank import MARKET_SHARE
+
     def ignore_form(item: str, on: bool) -> str:
         return (f'<form method="post" action="/rank/ignore" style="display:inline">'
                 f'<input type="hidden" name="game" value="{escape(game)}"><input type="hidden" name="item" value="{escape(item)}">'
                 f'<input type="hidden" name="ignore" value="{"1" if on else "0"}">'
                 f'<button class="link">{"personal, hide" if on else "show again"}</button></form>')
 
-    rows = []
+    def market_cell(it) -> str:
+        if not it.market:
+            return '<td class="muted">not scanned</td>'
+        return (f'<td class="num">{_pct(it.m_margin_pct)} <span class="muted">'
+                f'({it.m_trades_per_day[0]}/{it.m_trades_per_day[1]} trades, {it.m_move_7d:.0f}% move)</span></td>')
+
+    mine, unknown = [], []
     for it in r["items"]:
-        pct = f"{it.margin_pct:.0%}" if it.margin_pct is not None else "-"
-        wk = f"{it.weekly_return:.0%}" if it.weekly_return is not None else "-"
-        rows.append(
+        if it.verdict == "not enough data":
+            unknown.append(f'<tr><td>{escape(it.item)}</td><td class="muted">{escape(it.reason)} {ignore_form(it.item, True)}</td></tr>')
+            continue
+        mine.append(
             f'<tr><td><span class="pill {it.verdict.split()[0]}">{it.verdict}</span></td><td>{escape(it.item)}</td>'
-            f'<td class="num">{_isk(it.buy_price)}</td><td class="num">{_isk(it.sell_price)}</td>'
-            f'<td class="num">{pct}</td><td class="num">{_isk(it.profit_per_day)}</td>'
-            f'<td class="num">{it.sold_per_day:,.1f}</td><td class="num">{_isk(it.tied_up)}</td><td class="num">{wk}</td>'
-            f'<td class="num">{f"{it.changes_per_week:,.0f}" if r["snapshots"] > 1 else "-"}</td>'
+            f'<td class="num">{_pct(it.margin_pct)}</td><td class="num">{_isk(it.profit_per_day)}</td>'
+            f'<td class="num">{_isk(it.tied_up) if it.tied_up else "-"}</td><td class="num">{_pct(it.weekly_return)}</td>'
+            f'<td class="num">{f"{it.changes_per_week:,.0f}" if r["snapshots"] > 1 else "-"}</td>{market_cell(it)}'
             f'<td class="muted">{escape(it.reason)} {ignore_form(it.item, True)}</td></tr>')
+
+    tries = []
+    for it in r["to_try"]:
+        tries.append(
+            f'<tr><td>{escape(it.item)}{f"<div class=muted>like {escape(it.like)}</div>" if it.like else ""}</td>'
+            f'<td class="num">{_isk(Decimal(it.market["buy_price"]))}</td><td class="num">{_isk(Decimal(it.market["sell_price"]))}</td>'
+            f'<td class="num">{_pct(it.m_margin_pct)}</td>'
+            f'<td class="num">{it.m_trades_per_day[0]} / {it.m_trades_per_day[1]}</td>'
+            f'<td class="num">{it.m_units_per_day:,}</td><td class="num">{_isk(it.est_profit_per_day)}</td>'
+            f'<td class="num">{_isk(it.est_isk_needed)}</td><td class="num">{_pct(it.est_weekly_return)}</td>'
+            f'<td class="num">{it.m_move_7d:.0f}%</td><td class="muted">{escape(it.reason)}</td></tr>')
+
+    if r["to_try"]:
+        try_table = f"""<table><tr><th>Item</th><th>Buy</th><th>Sell</th><th>Margin</th>
+<th>Trades/day<br>buys / sells</th><th>Units/day</th><th>Your profit/day</th><th>ISK needed</th><th>Weekly return</th>
+<th>7d move</th><th>Why</th></tr>{"".join(tries)}</table>"""
+    elif r["market_scans"]:
+        try_table = '<p class="muted">Nothing in your market scans passes all the checks. Scan another market group.</p>'
+    else:
+        try_table = ('<p class="muted">No market scans yet. Upload a screenshot of the Adam4EVE "Buy/sell spread within a '
+                     'market" table for your station, and the items worth trying show up here.</p>')
+
+    skipped = ""
+    if r["skipped"]:
+        skipped = (f'<details class="card"><summary>{len(r["skipped"])} scanned items skipped, and why</summary><table>'
+                   + "".join(f'<tr><td>{escape(it.item)}</td><td class="num">{_pct(it.m_margin_pct)}</td>'
+                             f'<td class="muted">{escape(it.reason)}</td></tr>' for it in r["skipped"])
+                   + "</table></details>")
+
+    unknown_block = (f'<details class="card"><summary>{len(unknown)} items you traded without enough data yet</summary>'
+                     f'<table>{"".join(unknown)}</table></details>') if unknown else ""
     keep = [it for it in r["items"] if it.verdict == "keep"]
-    winners = ""
+    profile = ""
     if keep:
         lo, hi = min(it.buy_price for it in keep), max(it.buy_price for it in keep)
-        best = sorted(keep, key=lambda it: -(it.weekly_return or 0))[:3]
-        winners = (f'<div class="card"><b>What your best items have in common</b><p>{len(keep)} items to keep. '
-                   f'They cost {_isk(lo)} to {_isk(hi)} ISK each, and make {min(it.margin_pct for it in keep):.0%} '
-                   f'to {max(it.margin_pct for it in keep):.0%} after fees. Best return on the ISK they tie up: '
-                   + ", ".join(f'{escape(it.item)} ({it.weekly_return:.0%} a week)' for it in best if it.weekly_return)
-                   + '. To find more like them, look at close relatives of these items (other damage types, '
-                     'sizes and faction versions) and check the same things: a gap between buy and sell orders of '
-                     'at least 15%, and enough daily volume that your order fills within a day or two.</p></div>')
+        fams = ", ".join(f"<b>{escape(f)}</b> ({n} items)" for f, n in r["families"])
+        profile = (f'<div class="card"><b>Your best items, and where to look for more</b><p>{len(keep)} items to keep. They cost '
+                   f'{_isk(lo)} to {_isk(hi)} ISK each and make {min(it.margin_pct for it in keep):.0%} to '
+                   f'{max(it.margin_pct for it in keep):.0%} after fees.'
+                   + (f' Most of them are {fams}: scan that market group on Adam4EVE next, so its relatives get '
+                      f'checked here.' if fams else '')
+                   + ' A candidate that shares name words with one of these is marked "like" and ranks higher.</p></div>')
+
     hidden = ""
     if r["ignored"]:
         hidden = ('<div class="card muted"><b>Hidden as personal trades:</b> '
                   + ", ".join(f'{escape(it.item)} {ignore_form(it.item, False)}' for it in r["ignored"]) + '</div>')
-    snap = (f'{r["snapshots"]} orders screenshot{"s" if r["snapshots"] != 1 else ""}, newest {r["latest_snapshot"]}'
+    snap = (f'{r["snapshots"]} orders screenshot{"s" if r["snapshots"] != 1 else ""}'
             if r["snapshots"] else "no orders screenshot yet")
+    scans = (f'{r["scanned_items"]} items from {r["market_scans"]} market scan screenshot'
+             f'{"s" if r["market_scans"] != 1 else ""} (newest {r["latest_scan"]})' if r["market_scans"] else "no market scans yet")
     return f"""<div class="card"><h2 style="margin-top:0">Which items to focus on ({escape(game)})</h2>
-<p>Best first: items to <b>keep</b> trading, sorted by profit per day. Based on {r["days"]:.1f} days of trades and {snap}.
+<p>Based on {r["days"]:.1f} days of your trades, {snap}, and {scans}.
 Fees assumed: broker {float(r["broker"]):.1%} on every order, sales tax {float(r["tax"]):.1%} on sales.</p>
-<p class="muted">Margin = what you keep per unit after fees, compared with what you paid. Profit per day = margin times
-units sold per day. ISK tied up = your open orders. Weekly return = a week's profit divided by the ISK tied up: the
-best measure for growing wealth passively. Price changes = how often you repriced an order (needs two or more orders
-screenshots).</p></div>{winners}
-<div class="card"><table><tr><th>Verdict</th><th>Item</th><th>Buy</th><th>Sell</th><th>Margin</th><th>Profit/day</th>
-<th>Sold/day</th><th>ISK tied up</th><th>Weekly return</th><th>Price changes/wk</th><th>Why</th></tr>
-{"".join(rows)}</table></div>{hidden}"""
+<p class="muted">Margin = what you keep per unit after fees, compared with what you paid. Weekly return = a week's
+profit divided by the ISK it ties up: the best measure for growing wealth passively. Market = the same item in the
+newest market scan: margin after fees, trades a day filling buy orders / sell orders, and the biggest 7-day price move.</p></div>
+{profile}
+<div class="card"><h3 style="margin-top:0">Items to try</h3><p class="muted">From your market scans: at least 15% after
+fees, at least 5 trades a day into buy orders and 10 from sell orders, and no price move over 20% this week. Profit
+and ISK needed assume you win {MARKET_SHARE:.0%} of the daily trade. Start with one small order each.</p>{try_table}</div>
+{skipped}
+<div class="card"><h3 style="margin-top:0">Your items</h3><table><tr><th>Verdict</th><th>Item</th><th>Margin</th>
+<th>Profit/day</th><th>ISK tied up</th><th>Weekly return</th><th>Price changes/wk</th><th>Market now</th><th>Why</th></tr>
+{"".join(mine)}</table></div>
+{unknown_block}{hidden}"""

@@ -32,6 +32,10 @@ def run_checks(screen: Screen, records: list[dict[str, Any]]) -> list[dict[str, 
             for prev, cur in zip(records, records[1:]):
                 if cur["_where"]["section"] == prev["_where"]["section"] and cur["time"] > prev["time"]:
                     problems.append(_p(cur, name, f"{cur['time']} is later than the row above ({prev['time']})"))
+        elif name == "buy_below_sell":
+            for r in records:
+                if r.get("buy_price") is not None and r.get("sell_price") is not None and r["buy_price"] >= r["sell_price"]:
+                    problems.append(_p(r, name, f"buy {r['buy_price']} is not below sell {r['sell_price']}"))
         else:
             problems.append({"row": None, "check": name, "detail": "unknown check in adapter"})
     return problems

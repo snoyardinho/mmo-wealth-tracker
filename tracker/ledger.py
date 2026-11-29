@@ -60,6 +60,24 @@ CREATE TABLE IF NOT EXISTS order_snapshots (
     expires_in TEXT,
     screenshot TEXT NOT NULL REFERENCES screenshots(hash)
 );
+CREATE TABLE IF NOT EXISTS market_scans (     -- market-wide numbers for a station, from a site like Adam4EVE
+    id INTEGER PRIMARY KEY,
+    game TEXT NOT NULL,
+    captured_at TEXT NOT NULL,
+    location TEXT NOT NULL,
+    item TEXT NOT NULL,
+    buy_price TEXT NOT NULL,
+    sell_price TEXT NOT NULL,
+    avg_trades INTEGER,
+    avg_isk_traded TEXT,
+    buy_change_7d TEXT,
+    sell_change_7d TEXT,
+    s2b_volume INTEGER,             -- units sold into buy orders: what fills your buys
+    s2b_trades INTEGER,
+    bfs_volume INTEGER,             -- units bought from sell orders: what fills your sells
+    bfs_trades INTEGER,
+    screenshot TEXT NOT NULL REFERENCES screenshots(hash)
+);
 CREATE TABLE IF NOT EXISTS ignored_items (   -- personal trades (e.g. selling your own ships) kept out of the ranking
     game TEXT NOT NULL,
     item TEXT NOT NULL,
@@ -69,6 +87,8 @@ CREATE TABLE IF NOT EXISTS ignored_items (   -- personal trades (e.g. selling yo
 
 FILL_KEY = ("time", "item", "side", "quantity", "total", "location")
 ORDER_KEY = ("item", "side", "location", "original_quantity")
+MARKET_FIELDS = ("location", "item", "buy_price", "sell_price", "avg_trades", "avg_isk_traded", "buy_change_7d",
+                 "sell_change_7d", "s2b_volume", "s2b_trades", "bfs_volume", "bfs_trades")
 IMAGE_TYPES = {b"\x89PNG": ".png", b"\xff\xd8\xff": ".jpg", b"RIFF": ".webp"}
 
 
@@ -200,6 +220,17 @@ class Ledger:
             self._mark_known_fills(shot, rows)
         elif screen.makes == "order_snapshot":
             out["changes"] = self.order_changes(shot, [r["record"] for r in rows])
+        elif screen.makes == "market_scan":
+            # A second screenshot of the same table often has no header line: use the last station scanned.
+            fallback = self.db.execute("SELECT location FROM market_scans WHERE game = ? ORDER BY captured_at DESC,"
+                                       " id DESC LIMIT 1", (shot["game"],)).fetchone()
+            for r in rows:
+                if not r["record"].get("location"):
+                    if fallback:
+                        r["record"]["location"] = fallback[0]
+                        out["assumed_location"] = fallback[0]
+                    else:
+                        r["flags"].append("no station shown: upload the screenshot with the header line first")
         out["counts"] = Counter(r["status"] for r in rows)
         out["flag_count"] = sum(1 for r in rows if r["flags"])
         return out
@@ -290,6 +321,16 @@ class Ledger:
                           "expires_in")), h),
                     )
                     added += 1
+                elif view["screen"].makes == "market_scan":
+                    if not rec.get("location"):
+                        continue
+                    self.db.execute(
+                        "INSERT INTO market_scans (game, captured_at, location, item, buy_price, sell_price, avg_trades,"
+                        " avg_isk_traded, buy_change_7d, sell_change_7d, s2b_volume, s2b_trades, bfs_volume, bfs_trades,"
+                        " screenshot) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)",
+                        (shot["game"], shot["captured_at"], *(_db_value(rec.get(k)) for k in MARKET_FIELDS), h),
+                    )
+                    added += 1
             self.db.execute("UPDATE screenshots SET status='accepted', screen=?, decided_at=?, rows_added=? WHERE hash=?",
                             (view["screen"].name, _now(), added, h))
         return added
@@ -310,6 +351,13 @@ class Ledger:
                 self.db.execute("INSERT OR IGNORE INTO ignored_items (game, item) VALUES (?, ?)", (game, item))
             else:
                 self.db.execute("DELETE FROM ignored_items WHERE game = ? AND item = ?", (game, item))
+
+    def market(self, game: str) -> list[sqlite3.Row]:
+        """The newest market row per item and station."""
+        return self.db.execute(
+            "SELECT * FROM market_scans m WHERE game = ? AND id = (SELECT id FROM market_scans n WHERE n.game = m.game"
+            " AND n.item = m.item AND n.location = m.location ORDER BY captured_at DESC, id DESC LIMIT 1)"
+            " ORDER BY item", (game,)).fetchall()
 
     def order_snapshots(self, game: str) -> list[sqlite3.Row]:
         return self.db.execute("SELECT * FROM order_snapshots WHERE game = ? ORDER BY captured_at, id",
