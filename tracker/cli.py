@@ -132,6 +132,34 @@ def cmd_review(args: argparse.Namespace) -> int:
     return 0
 
 
+def cmd_rebuild(args: argparse.Namespace) -> int:
+    """Rebuild the ledger from log.jsonl, images and readings into a new folder, and compare."""
+    from .ledger import Ledger, rebuild
+    counts = rebuild(Path(args.data), Path(args.out))
+    old, new = Ledger(Path(args.data)), Ledger(Path(args.out))
+    print(", ".join(f"{n} {k}" for k, n in sorted(counts.items())))
+    same = True
+    for table in ("fills", "order_snapshots", "market_scans"):
+        a = old.db.execute(f"SELECT COUNT(*) FROM {table}").fetchone()[0]
+        b = new.db.execute(f"SELECT COUNT(*) FROM {table}").fetchone()[0]
+        same &= a == b
+        print(f"{table}: {a} now, {b} rebuilt")
+    print("The log holds everything." if same else "Counts differ: keep the current ledger and tell Claude.")
+    return 0 if same else 1
+
+
+def cmd_backup(args: argparse.Namespace) -> int:
+    ledger = _ledger(args)
+    path = ledger.backup("command")
+    print(f"backup: {path}")
+    if ledger.last_mirror_error:
+        print(ledger.last_mirror_error)
+    if args.export:
+        Path(args.export).write_bytes(ledger.export_zip())
+        print(f"spreadsheets: {args.export}")
+    return 0
+
+
 def cmd_serve(args: argparse.Namespace) -> int:
     import uvicorn
     from .web import create_app
@@ -293,6 +321,16 @@ def main(argv: list[str] | None = None) -> int:
     p.add_argument("--port", type=int, default=8000)
     p.add_argument("--no-browser", action="store_true", help="do not open the browser")
     p.set_defaults(func=cmd_serve)
+
+    p = sub.add_parser("rebuild", help="rebuild the ledger from the log, images and readings into a new folder")
+    p.add_argument("--data", default=str(DATA))
+    p.add_argument("--out", required=True, help="an empty folder for the rebuilt ledger")
+    p.set_defaults(func=cmd_rebuild)
+
+    p = sub.add_parser("backup", help="back up the database now (and copy to your extra folder)")
+    p.add_argument("--data", default=str(DATA))
+    p.add_argument("--export", help="also save every table as CSV files in this .zip")
+    p.set_defaults(func=cmd_backup)
 
     p = sub.add_parser("prompt", help="print reading instructions for use without an API key")
     p.add_argument("--game", default="eve")

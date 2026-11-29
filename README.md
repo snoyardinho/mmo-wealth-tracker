@@ -102,3 +102,30 @@ python -m tracker serve          # open http://127.0.0.1:8000
    with the previous one.
 
 Everything lives in `data/` (SQLite ledger, images, readings), which git ignores.
+
+## Profit record and data safety (milestone 3)
+
+Pages: **Inbox** (upload, accept), **Your items** (profit per item, kept for good), **Find new items**
+(market scans), **Trades**, **Your data** (history gaps, fees, backups, export).
+
+- **Profit per item** (`tracker/profit.py`): each sale is matched with the oldest unsold units bought
+  before it (first in, first out). Income after broker fee and sales tax, cost with the broker fee, at
+  the fee rates in force on the trade's day. Sales with no earlier buy in the history get an estimated
+  cost (your average buy, or your buy order), shown as estimated. Items are grouped into making profit
+  (sold at a profit in the last 14 days of history), made profit before (check again), lost money,
+  cost unknown, and not sold yet.
+- **Fees**: enter your real broker fee and sales tax on Your data, with the date they apply from.
+  Until then the adapter's placeholders are used and every page says so.
+- **Screenshot time** comes from the file name ("Screenshot 2026-11-23 041347.png"), converted from
+  your computer's time to UTC. Older uploads that got the upload time are corrected on start.
+- **Never losing data**:
+  - `data/log.jsonl` records every upload, accept, reject, hide and fee change, append only.
+    `python -m tracker rebuild --out <empty folder>` rebuilds the ledger from it plus `images/` and
+    `raw/`, and compares the counts.
+  - `data/backups/` gets a database copy at start-up and after every change (newest 20 plus the last of
+    each day). `python -m tracker backup --export trades.zip` makes one by hand.
+  - An extra folder (OneDrive, Google Drive, USB) set on Your data receives the log, readings, images,
+    newest backup and a CSV export after every change.
+  - "Download everything as spreadsheets" gives every table as CSV.
+- **History coverage**: Your data lists stretches where no screenshot shows rows from both sides
+  (a trade could be missing) and rows cut off at an image edge that no other screenshot added.

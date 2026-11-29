@@ -93,13 +93,8 @@ class ItemRank:
 
 
 def current_fees(ledger: Ledger, game: str) -> tuple[Decimal, Decimal]:
-    fees = sorted(ledger.adapter(game).fees, key=lambda f: f["since"])
-    today = datetime.now().strftime("%Y-%m-%d")
-    live = [f for f in fees if f["since"] <= today] or fees
-    if not live:
-        return Decimal(0), Decimal(0)
-    f = live[-1]
-    return Decimal(str(f["broker_fee_pct"])) / 100, Decimal(str(f["sales_tax_pct"])) / 100
+    """Today's (broker fee, sales tax): yours from the Data page, else the adapter's placeholders."""
+    return ledger.fees_at(game)
 
 
 def rank(ledger: Ledger, game: str) -> dict:
@@ -332,9 +327,11 @@ def _market_check(r: ItemRank) -> None:
     if not r.market or r.m_margin_pct is None:
         return
     if r.verdict == "not enough data":
-        r.verdict, r.reason = _candidate_verdict(r)
-        r.verdict = {"try": "watch", "skip": "drop"}[r.verdict]
-        r.reason = "From the market scan: " + r.reason
+        # You trade it, but your own numbers are one-sided: the market scan fills in. A skip here only
+        # means "not worth growing", never "it loses money", so it becomes watch, not drop.
+        verdict, reason = _candidate_verdict(r)
+        if verdict in ("try", "skip"):
+            r.verdict, r.reason = "watch", "From the market scan: " + reason
     elif r.m_margin_pct < WATCH_MARGIN and r.verdict == "keep":
         r.verdict = "watch"
         r.reason += f" But the market margin is down to {r.m_margin_pct:.0%} after fees now."
