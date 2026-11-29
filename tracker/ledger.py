@@ -124,12 +124,21 @@ class Ledger:
         return self.db.execute("SELECT * FROM screenshots WHERE hash = ?", (h,)).fetchone()
 
     def screenshots(self, status: str | None = None) -> list[sqlite3.Row]:
+        self._pick_up_readings()
         sql = "SELECT * FROM screenshots"
         args: tuple = ()
         if status:
             sql += " WHERE status = ?"
             args = (status,)
         return self.db.execute(sql + " ORDER BY uploaded_at DESC, filename", args).fetchall()
+
+    def _pick_up_readings(self) -> None:
+        """A reading saved straight into data/raw/ (for example by Claude in chat) counts as read."""
+        waiting = self.db.execute("SELECT hash FROM screenshots WHERE status = 'waiting'").fetchall()
+        ready = [(row[0],) for row in waiting if self.raw_path(row[0]).exists()]
+        if ready:
+            with self.db:
+                self.db.executemany("UPDATE screenshots SET status = 'read' WHERE hash = ?", ready)
 
     def image_path(self, h: str) -> Path:
         return next(self.dir.joinpath("images").glob(f"{h}.*"))

@@ -146,3 +146,11 @@ def test_web_upload_review_accept(tmp_path):
     # Uploading the same file again is a no-op.
     client.post("/upload", data={"game": "eve"}, files=[("files", (image.name, image.read_bytes(), "image/png"))])
     assert len(Ledger(tmp_path / "data").screenshots()) == 1
+
+
+def test_reading_dropped_into_raw_folder_is_picked_up(ledger):
+    h, _ = ledger.add_screenshot("eve", HISTORY[0].read_bytes(), HISTORY[0].name)
+    assert ledger.screenshot(h)["status"] == "waiting"
+    reading = json.loads(HISTORY[0].with_name("history-01.raw.json").read_text())
+    ledger.raw_path(h).write_text(json.dumps({"screen": reading["screen"], "raw": reading["raw"]}))
+    assert [s["status"] for s in ledger.screenshots()] == ["read"]
