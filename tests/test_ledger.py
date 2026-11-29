@@ -3,8 +3,12 @@
 from __future__ import annotations
 
 import copy
+import io
 import json
+import sqlite3
+import zipfile
 from datetime import datetime
+from decimal import Decimal
 from pathlib import Path
 
 import pytest
@@ -176,10 +180,11 @@ def test_ranking_page(tmp_path):
     client = TestClient(create_app(tmp_path / "data"))
     ledger = Ledger(tmp_path / "data")
     ledger.accept(_add(ledger, HISTORY[0]))
-    page = client.get("/rank")
+    page = client.get("/find")
     assert page.status_code == 200 and "Which items to focus on" in page.text
+    assert client.get("/rank").url.path == "/items"
     client.post("/rank/ignore", data={"game": "eve", "item": "Ogre I", "ignore": "1"})
-    assert "Hidden as personal trades" in client.get("/rank").text
+    assert "Hidden as personal trades" in client.get("/items").text
 
 
 def test_market_scan_reads_european_numbers_and_fills_in_station(ledger):
@@ -273,3 +278,179 @@ def test_lowball_buy_orders_are_not_candidates(ledger, tmp_path):
     r = rank(ledger, "eve")
     assert not r["to_try"]
     assert "lowball" in r["skipped"][0].reason
+
+
+# --- profit record, data safety, coverage -------------------------------------------------------------
+
+
+def _all_history(ledger):
+    for image in HISTORY:
+        ledger.accept(_add(ledger, image))
+    ledger.accept(_add(ledger, SAMPLES / "orders-01.png", captured_at="2026-11-23 04:13:47"))
+
+
+def test_profit_matches_sales_with_earlier_buys(ledger):
+    from tracker.profit import BEFORE, MAKING, UNKNOWN, UNSOLD, item_profits
+    _all_history(ledger)
+    ledger.set_fees("eve", "2020-01-01", Decimal("2"), Decimal("4"))
+    p = item_profits(ledger, "eve")
+    ae = p["items"]["AE-K Compact Drone Damage Amplifier"]
+    # Every sale had an earlier buy: nothing estimated, and the sums tie out by hand.
+    assert ae.estimated_units == 0 and ae.matched_units == ae.sold == 13
+    fills = ledger.db.execute("SELECT side, quantity, total FROM fills WHERE item = ? ORDER BY time, side", (ae.item,)).fetchall()
+    lots = []
+    for f in fills:
+        if f["side"] == "buy":
+            lots += [Decimal(f["total"]) / f["quantity"] * Decimal("1.02")] * f["quantity"]
+    income = sum(Decimal(f["total"]) for f in fills if f["side"] == "sell") * Decimal("0.94")
+    assert abs(ae.profit - (income - sum(lots[:13]))) < Decimal("0.01")
+    assert ae.stock == ae.bought - 13
+    # Sold before any buy in the history: cost comes from the buy order and is marked estimated.
+    scourge = p["items"]["Scourge Precision Heavy Missile"]
+    assert scourge.profit == 0 and scourge.est_profit > 0 and scourge.estimated_units == scourge.sold
+    # No buy anywhere: cost unknown, and it adds nothing to profit.
+    nova = p["items"]["Nova Precision Heavy Missile"]
+    assert nova.status == UNKNOWN and nova.total == 0
+    assert p["items"]["Berserker I"].status == UNSOLD
+    assert scourge.status in (MAKING, BEFORE)
+    assert abs(p["total"] - sum(it.total for it in p["items"].values())) < Decimal("0.01")
+
+
+def test_old_trades_keep_old_fees(ledger):
+    from tracker.profit import item_profits
+    _all_history(ledger)
+    ledger.set_fees("eve", "2020-01-01", Decimal("3"), Decimal("7.5"))
+    before = item_profits(ledger, "eve")["total"]
+    ledger.set_fees("eve", "2026-11-18", Decimal("1"), Decimal("2"))   # cheaper from the 18th on
+    after = item_profits(ledger, "eve")
+    assert after["total"] > before
+    assert ledger.fees_at("eve", "2026-11-17") == (Decimal("0.03"), Decimal("0.075"))
+    assert ledger.fees_at("eve", "2026-11-19") == (Decimal("0.01"), Decimal("0.02"))
+
+
+def test_items_and_item_pages(tmp_path):
+    client = TestClient(create_app(tmp_path / "data"))
+    ledger = Ledger(tmp_path / "data")
+    _all_history(ledger)
+    page = client.get("/items")
+    assert page.status_code == 200 and "Making profit" in page.text and "Sold, but the cost is unknown" in page.text
+    assert "Fees are placeholders" in page.text
+    page = client.get("/item", params={"name": "Ogre I"})
+    assert page.status_code == 200 and "Sales" in page.text and "Buys" in page.text
+    assert client.get("/find").status_code == 200
+    assert client.get("/ledger", params={"item": "ogre"}).text.count("<tr><td>2026") == 8
+
+
+def test_capture_time_comes_from_the_file_name(ledger):
+    from tracker.ledger import time_from_filename
+    local = datetime(2026, 11, 23, 4, 13, 47).astimezone()
+    want = local.astimezone(__import__("datetime").timezone.utc).strftime("%Y-%m-%d %H:%M:%S")
+    assert time_from_filename("Screenshot 2026-11-23 041347.png") == want
+    assert time_from_filename("2026-11-23_04-13-47.png") == want
+    assert time_from_filename("orders-01.png") is None
+    h, _ = ledger.add_screenshot("eve", (SAMPLES / "orders-01.png").read_bytes(), "Screenshot 2026-11-23 041347.png")
+    assert ledger.screenshot(h)["captured_at"] == want
+
+
+def test_old_upload_times_are_corrected_on_start(tmp_path):
+    ledger = Ledger(tmp_path / "data")
+    h = _add(ledger, SAMPLES / "orders-01.png")
+    ledger.accept(h)
+    up = ledger.screenshot(h)["uploaded_at"]
+    with ledger.db:   # what older versions stored: the upload time, under a stamped file name
+        ledger.db.execute("UPDATE screenshots SET filename = 'Screenshot 2026-11-23 041347.png', captured_at = ? "
+                          "WHERE hash = ?", (up, h))
+        ledger.db.execute("UPDATE order_snapshots SET captured_at = ?", (up,))
+    again = Ledger(tmp_path / "data")
+    fixed = again.screenshot(h)["captured_at"]
+    assert fixed != up and fixed.startswith("2026-11-23")
+    assert {r[0] for r in again.db.execute("SELECT captured_at FROM order_snapshots")} == {fixed}
+
+
+def test_log_rebuilds_the_whole_ledger(tmp_path):
+    from tracker.ledger import rebuild
+    from tracker.profit import item_profits
+    ledger = Ledger(tmp_path / "data")
+    _all_history(ledger)
+    ledger.accept(_add(ledger, SAMPLES / "market-01.png"))
+    ledger.accept(_add(ledger, SAMPLES / "market-02.png"))
+    ledger.set_ignored("eve", "Hawk", True)
+    ledger.set_fees("eve", "2026-01-01", Decimal("1.5"), Decimal("3.37"))
+    ledger.reject(_add(ledger, HISTORY[0], data=HISTORY[0].read_bytes() + b"copy"))
+    counts = rebuild(tmp_path / "data", tmp_path / "rebuilt")
+    again = Ledger(tmp_path / "rebuilt")
+    for table in ("fills", "order_snapshots", "market_scans", "ignored_items", "fee_history"):
+        cols = {"fills": "time, item, side, quantity, total, location", "order_snapshots": "captured_at, item, side, price",
+                "market_scans": "captured_at, item, buy_price, location", "ignored_items": "item",
+                "fee_history": "since, broker_fee_pct"}[table]
+        q = f"SELECT {cols} FROM {table} ORDER BY {cols}"
+        assert ledger.db.execute(q).fetchall() == again.db.execute(q).fetchall(), table
+    assert counts["fills"] == 197
+    assert item_profits(again, "eve")["total"] == item_profits(ledger, "eve")["total"]
+
+
+def test_log_is_started_from_an_existing_database(tmp_path):
+    ledger = Ledger(tmp_path / "data")
+    _all_history(ledger)
+    ledger.log_path.unlink()            # a database from before the log existed
+    Ledger(tmp_path / "data")
+    events = [json.loads(x)["event"] for x in (tmp_path / "data" / "log.jsonl").read_text().splitlines()]
+    assert events.count("upload") == 7 and events.count("accept") == 7
+
+
+def test_backups_and_extra_copy(tmp_path):
+    ledger = Ledger(tmp_path / "data")
+    _all_history(ledger)
+    first = ledger.backup()
+    assert first and first.exists()
+    copy = sqlite3.connect(first)
+    assert copy.execute("SELECT COUNT(*) FROM fills").fetchone()[0] == 197
+    copy.close()
+    (tmp_path / "cloud").mkdir()
+    ledger.set_setting("mirror_folder", str(tmp_path / "cloud"))
+    ledger.backup()
+    out = tmp_path / "cloud" / "WealthTracker-data"
+    assert (out / "log.jsonl").exists() and (out / "ledger.sqlite").exists() and (out / "export.zip").exists()
+    assert len(list((out / "raw").glob("*.json"))) == 7
+    with zipfile.ZipFile(io.BytesIO(ledger.export_zip())) as z:
+        trades = z.read("trades.csv").decode().splitlines()
+    assert len(trades) == 198 and trades[0].startswith("game,time,item")
+
+
+def test_old_backups_are_thinned_but_each_day_is_kept(tmp_path):
+    ledger = Ledger(tmp_path / "data")
+    folder = tmp_path / "data" / "backups"
+    folder.mkdir()
+    for day in range(1, 11):
+        for n in range(5):
+            (folder / f"ledger-202611{day:02d}-0{n}0000.sqlite").write_bytes(b"x")
+    ledger._prune_backups(keep_newest=20)
+    names = [p.name for p in ledger.backups()]
+    assert len(names) == 20 + 6                      # newest 20 cover 4 days, plus the last of each of 6 older days
+    assert "ledger-20261101-040000.sqlite" in names and "ledger-20261101-030000.sqlite" not in names
+
+
+def test_coverage_finds_holes_in_the_history(ledger):
+    _all_history(ledger)
+    cov = ledger.coverage("eve")
+    assert cov["first"] == "2026-11-16 19:38" and cov["last"] == "2026-11-23 02:08"
+    holes = {(g["after"], g["before"]) for g in cov["gaps"]}
+    # Page 4 ends with a row cut in half at 04:14; page 5 starts at 04:05: nothing shows what lies between.
+    assert ("2026-11-17 04:05", "2026-11-17 04:20") in holes
+    assert [c["record"]["item"] for c in cov["cut_off"]] == ["Core Scanner Probe I"]
+
+
+def test_data_page_fees_and_export(tmp_path):
+    client = TestClient(create_app(tmp_path / "data"))
+    ledger = Ledger(tmp_path / "data")
+    _all_history(ledger)
+    page = client.get("/data")
+    assert "How complete your trade history is" in page.text and "Core Scanner Probe I" in page.text
+    page = client.post("/data/fees", data={"game": "eve", "since": "2026-01-01", "broker": "1,5", "tax": "3.37"})
+    assert "broker 1.5%" in page.text
+    assert Ledger(tmp_path / "data").fees_at("eve") == (Decimal("0.015"), Decimal("0.0337"))
+    page = client.post("/data/gap-checked", data={"after": "2026-11-17 14:48", "before": "2026-11-17 14:49"})
+    assert "between 2026-11-17 14:48" not in page.text
+    r = client.get("/export.zip")
+    assert r.status_code == 200 and r.content[:2] == b"PK"
+    assert client.post("/data/mirror", data={"folder": str(tmp_path / "nope")}).text.count("Folder not found") == 1
