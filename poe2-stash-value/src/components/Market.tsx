@@ -2,16 +2,29 @@ import { useMemo, useState } from "react";
 import type { PriceTable } from "../../shared/types";
 import { num, pct, when } from "../format";
 import { Badge } from "./Badge";
+import { Ranking } from "./Ranking";
 
 export function Market({ prices }: { prices: PriceTable | null }) {
+  const [view, setView] = useState<"prices" | "ranking">("prices");
+  if (!prices) return <p className="muted">Loading prices…</p>;
+  return (
+    <>
+      <div className="subtabs">
+        <button className={view === "prices" ? "on" : ""} onClick={() => setView("prices")}>Prices</button>
+        <button className={view === "ranking" ? "on" : ""} onClick={() => setView("ranking")}>Ranking</button>
+      </div>
+      {view === "prices" ? <PriceList prices={prices} /> : <Ranking prices={prices} />}
+    </>
+  );
+}
+
+function PriceList({ prices }: { prices: PriceTable }) {
   const [q, setQ] = useState("");
   const list = useMemo(() => {
-    if (!prices) return [];
     return [...prices.entries.values()]
       .filter((e) => e.name.toLowerCase().includes(q.toLowerCase()))
       .sort((a, b) => (b.exalted ?? -1) - (a.exalted ?? -1));
   }, [prices, q]);
-  if (!prices) return <p className="muted">Loading prices…</p>;
   return (
     <section>
       <p className="note">

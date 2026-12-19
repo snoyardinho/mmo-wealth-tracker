@@ -50,6 +50,8 @@ export interface PriceEntry {
   volumeDivine: number | null;
   change7d: number | null;
   change24h: number | null;
+  /** poe.ninja daily points: cumulative % change over the last 7 days. */
+  sparklineData: (number | null)[];
   confidence: Confidence;
   reasons: string[];
   adjusted: boolean;

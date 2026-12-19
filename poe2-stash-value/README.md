@@ -25,6 +25,10 @@ Other systems: `npm install` then `npm start`.
 - Confidence: "Low" below 1 Divine of recent volume, with no recent data point, or prices older than 3 h; "Check" below 10 Divine or after a 7-day move over 300%. Reasons are shown next to each price. The dashboard also shows a "reliable part only" total.
 - No price = 0 and listed as "No price". Nothing is guessed. poe.ninja gives one market rate per item for PoE2 (no buy/sell split, no listing counts), so totals are estimates, not guaranteed sale value.
 
+## Market ranking
+
+Market → Ranking scores every priced item 0-100: 35% volume, 25% trend (steady rises count more), 25% stability (daily swings, biggest drop), 15% price per item. Flags cut the score (thin market, volatile/wild swings, crashing, spike today, big 7-day run-up, capped shard, low confidence). Labels: Trade, Keep, Watch, Avoid. Click any column to sort; filter by label, minimum volume or name. Rules live in `shared/ranking.ts`.
+
 ## Develop
 
 `npm run dev` (server + hot reload), `npm test` (calculation tests), `npm run typecheck`.

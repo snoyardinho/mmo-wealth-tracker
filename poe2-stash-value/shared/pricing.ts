@@ -127,6 +127,7 @@ export function buildPriceTable(overviews: OverviewResponse[], now: Date = new D
         volumeDivine,
         change7d,
         change24h,
+        sparklineData: line?.sparkline?.data ?? [],
         confidence,
         reasons,
         adjusted: false,
