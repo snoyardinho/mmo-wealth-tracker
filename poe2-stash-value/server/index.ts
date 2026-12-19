@@ -4,6 +4,7 @@ import express from "express";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { NinjaClient } from "./ninja";
+import { SnapshotStore } from "./snapshots";
 
 const PORT = Number(process.env.PORT ?? 5177);
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
@@ -11,6 +12,35 @@ const dev = process.argv.includes("--dev");
 const ninja = new NinjaClient(process.env.NINJA_BASE ?? "https://poe.ninja");
 
 const app = express();
+app.use(express.json({ limit: "5mb" }));
+const snaps = new SnapshotStore(ninja);
+snaps.start();
+
+app.get("/api/snapshots", (req, res) =>
+  res.json({ snapshots: snaps.list(req.query.league ? String(req.query.league) : undefined), config: { ...snaps.config, rows: undefined }, lastAutoError: snaps.lastAutoError }));
+app.get("/api/snapshots/:id", (req, res) => {
+  const s = snaps.get(req.params.id);
+  s ? res.json(s) : res.status(404).json({ error: "not found" });
+});
+app.post("/api/snapshots", async (req, res) => {
+  try {
+    const { league = null, types = ["Currency"], rows = [] } = req.body ?? {};
+    res.json(await snaps.take({ league, types, rows, auto: false }));
+  } catch (e) {
+    res.status(502).json({ error: (e as Error).message });
+  }
+});
+app.delete("/api/snapshots/:id", (req, res) => res.json({ ok: snaps.remove(req.params.id) }));
+app.post("/api/snapshot-config", (req, res) => {
+  const b = req.body ?? {};
+  snaps.setConfig({
+    league: typeof b.league === "string" ? b.league : null,
+    types: Array.isArray(b.types) ? b.types : ["Currency"],
+    everyDays: [0, 1, 2].includes(b.everyDays) ? b.everyDays : 1,
+    rows: Array.isArray(b.rows) ? b.rows : [],
+  });
+  res.json({ ok: true });
+});
 
 app.get("/api/status", (_req, res) => res.json({ ok: true, base: ninja.base, cacheEntries: ninja.cacheSize() }));
 

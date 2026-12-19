@@ -66,3 +66,4 @@ th.sortable { cursor:pointer; user-select:none; } th.sortable:hover { color:var(
 .flag { display:inline-block; font-size:11px; border:1px solid #6a3a3a; color:#f0a0a0; border-radius:4px; padding:0 5px; margin:0 4px 2px 0; }
 .scorebar { display:inline-block; width:50px; height:6px; background:#2a2f3a; border-radius:3px; margin-right:6px; vertical-align:middle; }
 .scorebar span { display:block; height:100%; background:var(--accent); border-radius:3px; }
+.chart { width:100%; max-width:760px; height:auto; background:var(--panel); border-radius:8px; }

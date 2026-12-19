@@ -29,6 +29,10 @@ Other systems: `npm install` then `npm start`.
 
 Market → Ranking scores every priced item 0-100: 35% volume, 25% trend (steady rises count more), 25% stability (daily swings, biggest drop), 15% price per item. Flags cut the score (thin market, volatile/wild swings, crashing, spike today, big 7-day run-up, capped shard, low confidence). Labels: Trade, Keep, Watch, Avoid. Click any column to sort; filter by label, minimum volume or name. Rules live in `shared/ranking.ts`.
 
+## Snapshots
+
+The Snapshots tab saves the market prices of every priced item plus your stash value. The local server takes one automatically every day or every 2 days (setting) while the app is running, and you can press "Take snapshot now". Files: `data/snapshots/*.json` (keep this folder when updating the app). Pick any two snapshots to compare: stash change split into price moves vs more/fewer items, Divine vs Exalted move, market up/down count, and a sortable table of price and volume changes. Snapshots are never taken from stale cached prices.
+
 ## Develop
 
 `npm run dev` (server + hot reload), `npm test` (calculation tests), `npm run typecheck`.

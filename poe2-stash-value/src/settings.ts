@@ -13,9 +13,10 @@ export interface Settings {
   refreshMinutes: number; // 5..15
   valuation: "exalted" | "divine";
   types: string[]; // exchange categories to price; Currency is always included
+  snapshotEveryDays: 0 | 1 | 2;
 }
 
-export const DEFAULT_SETTINGS: Settings = { league: null, refreshMinutes: 10, valuation: "exalted", types: ["Currency"] };
+export const DEFAULT_SETTINGS: Settings = { league: null, refreshMinutes: 10, valuation: "exalted", types: ["Currency"], snapshotEveryDays: 1 };
 
 export function usePersistent<T>(key: string, initial: T): [T, (v: T | ((p: T) => T)) => void] {
   const [v, setV] = useState<T>(() => {
