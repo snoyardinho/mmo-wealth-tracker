@@ -30,6 +30,14 @@ app.post("/api/snapshots", async (req, res) => {
     res.status(502).json({ error: (e as Error).message });
   }
 });
+app.get("/api/watchlist", async (req, res) => {
+  try {
+    const league = req.query.league ? String(req.query.league) : (await ninja.leagues())[0]?.id;
+    res.json({ league, series: league ? snaps.watchHistory(league) : {} });
+  } catch (e) {
+    res.status(502).json({ error: (e as Error).message });
+  }
+});
 app.delete("/api/snapshots/:id", (req, res) => res.json({ ok: snaps.remove(req.params.id) }));
 app.post("/api/snapshot-config", (req, res) => {
   const b = req.body ?? {};

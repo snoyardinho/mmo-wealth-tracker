@@ -8,10 +8,11 @@ import { Market } from "./components/Market";
 import type { Shot } from "./components/ScreenshotCard";
 import { SettingsPage } from "./components/SettingsPage";
 import { Snapshots } from "./components/Snapshots";
+import { Watchlist } from "./components/Watchlist";
 import { when } from "./format";
 import { DEFAULT_SETTINGS, usePersistent, usePersistentList, type Settings } from "./settings";
 
-const TABS = ["Dashboard", "Inventory", "Market", "Snapshots", "Settings"] as const;
+const TABS = ["Dashboard", "Inventory", "Market", "Watchlist", "Snapshots", "Settings"] as const;
 
 export default function App() {
   const [tab, setTab] = useState<(typeof TABS)[number]>("Inventory");
@@ -51,6 +52,7 @@ export default function App() {
         {tab === "Dashboard" && <Dashboard v={v} prices={prices} unit={settings.valuation} />}
         {tab === "Inventory" && <Inventory prices={prices} rows={rows} setRows={setRows} shots={shots} setShots={setShots} v={v} unit={settings.valuation} />}
         {tab === "Market" && <Market prices={prices} rows={rows} />}
+        {tab === "Watchlist" && <Watchlist league={league} settings={settings} rows={rows} />}
         {tab === "Snapshots" && <Snapshots league={league} settings={settings} setSettings={setSettings} rows={rows} unit={settings.valuation} />}
         {tab === "Settings" && <SettingsPage settings={settings} setSettings={setSettings} leagues={leagues} onRefresh={reload} />}
       </main>
