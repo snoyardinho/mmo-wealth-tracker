@@ -67,3 +67,6 @@ th.sortable { cursor:pointer; user-select:none; } th.sortable:hover { color:var(
 .scorebar { display:inline-block; width:50px; height:6px; background:#2a2f3a; border-radius:3px; margin-right:6px; vertical-align:middle; }
 .scorebar span { display:block; height:100%; background:var(--accent); border-radius:3px; }
 .chart { width:100%; max-width:760px; height:auto; background:var(--panel); border-radius:8px; }
+.ease { font-size:11px; padding:2px 7px; border-radius:10px; white-space:nowrap; }
+.e-very-easy { background:#1d3b2b; color:var(--ok); } .e-easy { background:#1d3346; color:#6db3f2; }
+.e-ok { background:#2a2f3a; color:var(--text); } .e-slow { background:#3a3420; color:#e0c060; } .e-hard { background:#432222; color:var(--bad); }

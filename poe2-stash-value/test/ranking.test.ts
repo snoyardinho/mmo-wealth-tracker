@@ -27,3 +27,15 @@ describe("ranking", () => {
     expect(by("divine").score).toBeGreaterThan(by("vaal-siphoner").score);
   });
 });
+
+import { easeOfSelling } from "../shared/ranking";
+describe("ease of selling", () => {
+  it("converts volume into items traded and a label", () => {
+    const t = buildPriceTable([currencyFixture()], new Date("2026-12-19T11:00:00Z"));
+    const art = rankItems([...t.entries.values()]).find((x) => x.key === "Currency:artificers")!;
+    expect(art.unitsTraded).toBeCloseTo(42.38 / 0.004577, 6); // ~9,260 orbs
+    expect(art.ease).toBe("ok");
+    expect(easeOfSelling(0.5)).toBe("hard");
+    expect(easeOfSelling(5000)).toBe("very easy");
+  });
+});

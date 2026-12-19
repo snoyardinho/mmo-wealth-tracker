@@ -50,7 +50,7 @@ export default function App() {
       <main>
         {tab === "Dashboard" && <Dashboard v={v} prices={prices} unit={settings.valuation} />}
         {tab === "Inventory" && <Inventory prices={prices} rows={rows} setRows={setRows} shots={shots} setShots={setShots} v={v} unit={settings.valuation} />}
-        {tab === "Market" && <Market prices={prices} />}
+        {tab === "Market" && <Market prices={prices} rows={rows} />}
         {tab === "Snapshots" && <Snapshots league={league} settings={settings} setSettings={setSettings} rows={rows} unit={settings.valuation} />}
         {tab === "Settings" && <SettingsPage settings={settings} setSettings={setSettings} leagues={leagues} onRefresh={reload} />}
       </main>

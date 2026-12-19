@@ -1,10 +1,10 @@
 import { useMemo, useState } from "react";
-import type { PriceTable } from "../../shared/types";
+import type { InventoryRow, PriceTable } from "../../shared/types";
 import { num, pct, when } from "../format";
 import { Badge } from "./Badge";
 import { Ranking } from "./Ranking";
 
-export function Market({ prices }: { prices: PriceTable | null }) {
+export function Market({ prices, rows }: { prices: PriceTable | null; rows: InventoryRow[] }) {
   const [view, setView] = useState<"prices" | "ranking">("prices");
   if (!prices) return <p className="muted">Loading prices…</p>;
   return (
@@ -13,7 +13,7 @@ export function Market({ prices }: { prices: PriceTable | null }) {
         <button className={view === "prices" ? "on" : ""} onClick={() => setView("prices")}>Prices</button>
         <button className={view === "ranking" ? "on" : ""} onClick={() => setView("ranking")}>Ranking</button>
       </div>
-      {view === "prices" ? <PriceList prices={prices} /> : <Ranking prices={prices} />}
+      {view === "prices" ? <PriceList prices={prices} /> : <Ranking prices={prices} rows={rows} />}
     </>
   );
 }

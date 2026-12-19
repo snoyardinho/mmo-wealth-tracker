@@ -2,6 +2,20 @@ import type { PriceEntry } from "./types";
 
 export type Verdict = "trade" | "keep" | "watch" | "avoid";
 
+export type Ease = "very easy" | "easy" | "ok" | "slow" | "hard";
+
+/** Ease of selling from recent traded value in Divine. */
+export function easeOfSelling(volumeDivine: number | null): Ease {
+  if (volumeDivine == null || volumeDivine < 1) return "hard";
+  if (volumeDivine < 10) return "slow";
+  if (volumeDivine < 100) return "ok";
+  if (volumeDivine < 1000) return "easy";
+  return "very easy";
+}
+export const EASE_ORDER: Ease[] = ["hard", "slow", "ok", "easy", "very easy"];
+/** Assumed share of the market one player can sell into without pushing the price. */
+export const SELL_SHARE = 0.1;
+
 export interface RankedItem {
   key: string;
   name: string;
@@ -17,6 +31,10 @@ export interface RankedItem {
   upDays: number | null;
   /** Biggest drop from a 7-day high to a later low, in %. */
   maxDrawdown: number | null;
+  /** Estimated number of items behind the volume: volume value / price. */
+  unitsTraded: number | null;
+  ease: Ease;
+  easeScore: number; // 0..100, from volume only
   score: number; // 0..100
   parts: { liquidity: number; trend: number; stability: number; value: number };
   verdict: Verdict;
@@ -124,7 +142,9 @@ export function rankItems(entries: PriceEntry[]): RankedItem[] {
 
     out.push({
       key: e.key, name: e.name, image: e.image, type: e.type, exalted: e.exalted, volumeDivine: vol,
-      change24h: e.change24h, change7d: e.change7d, volatility, upDays, maxDrawdown,
+      change24h: e.change24h, change7d: e.change7d, volatility,
+      unitsTraded: vol != null && e.divine != null && e.divine > 0 ? vol / e.divine : null,
+      ease: easeOfSelling(vol), easeScore: Math.round(liquidity * 100), upDays, maxDrawdown,
       score: Math.round(score * 10) / 10, parts: { liquidity, trend, stability, value }, verdict, flags, why,
     });
   }
