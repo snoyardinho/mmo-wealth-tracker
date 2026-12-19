@@ -2,10 +2,12 @@
 // automatically every 1 or 2 days while the app is running.
 import fs from "node:fs";
 import path from "node:path";
+import { fileURLToPath } from "node:url";
 import { buildPriceTable } from "../shared/pricing";
 import { makeSnapshot, summarize, type Snapshot, type SnapshotSummary } from "../shared/snapshots";
 import type { InventoryRow, OverviewResponse } from "../shared/types";
 import type { NinjaClient } from "./ninja";
+import { WATCHLIST, WATCHLIST_TYPES } from "../shared/watchlist";
 
 export interface SnapshotConfig {
   league: string | null;
@@ -26,6 +28,14 @@ export class SnapshotStore {
     this.dir = path.join(dataDir, "snapshots");
     this.cfgFile = path.join(dataDir, "snapshot-config.json");
     fs.mkdirSync(this.dir, { recursive: true });
+    // Copy bundled starting snapshots (e.g. the watchlist's first day) in once; never overwrite.
+    const seed = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..", "seed", "snapshots");
+    try {
+      for (const f of fs.readdirSync(seed)) {
+        const dest = path.join(this.dir, f);
+        if (f.endsWith(".json") && !fs.existsSync(dest)) fs.copyFileSync(path.join(seed, f), dest);
+      }
+    } catch { /* no seed folder */ }
     try {
       this.config = { ...this.config, ...JSON.parse(fs.readFileSync(this.cfgFile, "utf8")) };
     } catch { /* first run */ }
@@ -61,7 +71,7 @@ export class SnapshotStore {
   async take(opts: { league: string | null; types: string[]; rows: InventoryRow[]; auto: boolean }): Promise<Snapshot> {
     const league = opts.league ?? (await this.ninja.leagues())[0]?.id;
     if (!league) throw new Error("No league available from poe.ninja");
-    const types = ["Currency", ...opts.types.filter((t) => t !== "Currency" && /^[A-Za-z]+$/.test(t))];
+    const types = [...new Set(["Currency", ...WATCHLIST_TYPES, ...opts.types.filter((t) => /^[A-Za-z]+$/.test(t))])];
     const overviews: OverviewResponse[] = [];
     for (const t of types) {
       try { overviews.push(await this.ninja.overview(league, t)); } catch (e) { if (t === "Currency") throw e; }
@@ -70,6 +80,21 @@ export class SnapshotStore {
     const snap = makeSnapshot(buildPriceTable(overviews), opts.rows, opts.auto);
     fs.writeFileSync(path.join(this.dir, `${snap.id}.json`), JSON.stringify(snap));
     return snap;
+  }
+
+  /** Price and volume of every watchlist item in every snapshot of a league, oldest first. */
+  watchHistory(league: string) {
+    const keys = new Set(WATCHLIST.map((w) => w.key));
+    const series: Record<string, { takenAt: string; exalted: number; divine: number; volumeDivine: number | null }[]> = {};
+    for (const sum of this.list(league)) {
+      const s = this.get(sum.id);
+      if (!s) continue;
+      for (const it of s.items) {
+        if (!keys.has(it.key)) continue;
+        (series[it.key] ??= []).push({ takenAt: s.takenAt, exalted: it.exalted, divine: it.exalted / s.exaltedPerDivine, volumeDivine: it.volumeDivine });
+      }
+    }
+    return series;
   }
 
   /** Take an automatic snapshot if the newest one for this league is old enough. */
