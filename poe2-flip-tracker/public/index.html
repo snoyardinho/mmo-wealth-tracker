@@ -1,0 +1,39 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><title>PoE2 flip tracker</title>
+<meta name="viewport" content="width=device-width,initial-scale=1"><link rel="stylesheet" href="style.css"></head>
+<body>
+<header><h1>PoE2 flips</h1>
+<nav><a href="#find">Find items</a><a href="#calc">Calculator</a><a href="#trades">My trades</a><a href="#focus">What to focus on</a></nav>
+<form id="money"><label>Chaos<input id="m-chaos" type="number" min="0" step="any"></label><label>Exalted<input id="m-have" type="number" min="0" step="any"></label><label>Gold<input id="m-gold" type="number" min="0"></label><label title="How many Exalted you get for 1 Chaos">Exalted per Chaos<input id="m-rate" type="number" min="0.01" step="any"></label></form>
+</header>
+<p id="notice" role="status" hidden></p>
+<main>
+<section id="find" hidden><div class="head"><div><h2>Items worth checking</h2><p id="market-info" class="soft"></p></div><button id="refresh" class="main">Refresh prices</button></div>
+<div class="tools"><label>Smallest gap<select id="min-gap"><option value="0.08">8%</option><option value="0.12">12%</option><option value="0.15" selected>15%</option><option value="0.2">20%</option></select></label><label>Sold per day, at least<select id="min-sold"><option value="0">Any</option><option value="500">500</option><option value="1000" selected>1,000</option><option value="3000">3,000</option></select></label><label>Search<input id="search" type="search"></label></div>
+<div class="scroll"><table><thead><tr><th>Item</th><th>Buy, Exalted</th><th>Sell, Chaos</th><th>Gap now</th><th>Lowest in 3 days</th><th>Sold per day</th><th>Rough profit per round</th><th></th></tr></thead><tbody id="rows"></tbody></table></div>
+<p class="soft">These are poe.ninja daily averages, good for choosing what to look at. Always check the live prices in game before you buy.</p></section>
+
+<section id="calc" hidden><h2>Calculator</h2><p class="soft">In game, hold Alt over Market Ratio and copy the first line of each list.</p>
+<div class="two"><form id="prices"><label class="wide">Item<input id="c-item" list="names" autocomplete="off"></label><datalist id="names"></datalist>
+<label>Want item, have Exalted: first Competing<input id="c-ex" type="number" min="0" step="any"></label>
+<label>Want Chaos, have item: first Competing<input id="c-ask" type="number" min="0" step="any"></label>
+<label>Same screen: first Available<input id="c-now" type="number" min="0" step="any"></label>
+<label>Most to buy at once<input id="c-cap" type="number" min="1" max="500"></label>
+<label>Gold fee for 1 item<input id="c-fee" type="number" min="0"></label><p id="c-hint" class="soft"></p></form>
+<div id="answer" aria-live="polite"></div></div></section>
+
+<section id="trades" hidden><div class="head"><div><h2>My trades</h2><p id="total" class="soft"></p></div><button id="add">Add a trade by hand</button></div>
+<div id="open"></div><h3>Finished</h3><div class="scroll"><table><thead><tr><th>Item</th><th>How</th><th>Amount</th><th>Paid</th><th>Sold for</th><th>Profit</th><th>Gold</th><th></th></tr></thead><tbody id="done"></tbody></table></div></section>
+
+<section id="focus" hidden><h2 id="lead"></h2><p id="lead2" class="soft"></p><div id="bars" role="img"></div>
+<div class="head"><h3>By item</h3><label>Rank by<select id="by"><option value="perTrade">Profit per trade</option><option value="perGold">Profit per 30k gold</option><option value="profit">Total profit</option></select></label></div>
+<div class="scroll"><table><thead><tr><th>Item</th><th>How</th><th>Trades</th><th>Total profit</th><th>Per trade</th><th>Per 30k gold</th><th>Return</th><th>Usual time</th></tr></thead><tbody id="ranking"></tbody></table></div>
+<p class="soft">An item needs 3 finished trades before it counts as proven. Cancelled orders only add to the gold cost.</p></section>
+</main>
+<dialog id="edit"><form method="dialog"><h3 id="e-title"></h3>
+<label>Item<input id="e-item" list="names" required></label><label>How<select id="e-method"><option value="exalted">With Exalted</option><option value="chaos">Chaos only</option></select></label>
+<label>Amount<input id="e-qty" type="number" min="1" required></label><label>Paid, in Chaos<input id="e-cost" type="number" min="0" step="any" required></label>
+<label>Sold for, in Chaos<input id="e-sold" type="number" min="0" step="any" required></label><label>Gold spent<input id="e-gold" type="number" min="0" required></label>
+<label>Note<input id="e-note" maxlength="200"></label>
+<div class="buttons"><button value="save" class="main">Save</button><button value="cancel" formnovalidate>Close</button></div></form></dialog>
+<script type="module" src="app.js"></script></body></html>
