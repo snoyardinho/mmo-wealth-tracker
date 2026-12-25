@@ -2,6 +2,7 @@ import { planFlip, planChaos, estimate, swapRate, STACK } from './calc.js';
 import { feeFor } from './fees.js';
 import { profitOf, rank, learnedCap, ownResult } from './stats.js';
 import { readScreen } from './read.js';
+import { NAMES } from './glyphs.js';
 import { toLists, outOfOrder } from './lists.js';
 import * as S from './steps.js';
 
@@ -134,7 +135,8 @@ function setMoney(bag) { state.money.chaos = bag.chaos; state.money.have = bag.e
 function askName(pic) {
   const g = $('w-pic').getContext('2d'), im = g.createImageData(158, 40), b = Uint8Array.from(atob(pic), (c) => c.charCodeAt(0));
   for (let k = 0; k < 158 * 40; k++) { const v = (b[k >> 3] >> (k & 7)) & 1 ? 235 : 12; im.data.set([v, v, v, 255], k * 4); }
-  g.putImageData(im, 0, 0); $('w-item').value = $('item').value;
+  g.putImageData(im, 0, 0); // Suggest the chosen item only when the program has no picture of it yet.
+  $('w-item').value = NAMES[itemNow()] || state.names[itemNow()] ? '' : itemNow();
   return new Promise((ok) => { $('who').returnValue = ''; $('who').onclose = () => ok($('who').returnValue === 'save' ? $('w-item').value.trim() : ''); $('who').showModal(); $('w-item').select(); });
 }
 addEventListener('paste', (e) => { const f = [...(e.clipboardData?.items ?? [])].find((i) => i.type.startsWith('image/'))?.getAsFile(); if (f) { e.preventDefault(); takePicture(f); } });
