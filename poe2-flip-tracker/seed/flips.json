@@ -1,0 +1,179 @@
+{
+ "rev": 0,
+ "money": {
+  "chaos": 169,
+  "have": 0,
+  "gold": 67669,
+  "rate": 12.86
+ },
+ "items": {},
+ "trades": [
+  {
+   "id": "seed-1",
+   "item": "Preserved Cranium",
+   "method": "exalted",
+   "qty": 6,
+   "cost": 20,
+   "sold": 27,
+   "gold": 36480,
+   "status": "done",
+   "startedAt": null,
+   "soldAt": null,
+   "note": ""
+  },
+  {
+   "id": "seed-2",
+   "item": "Preserved Cranium",
+   "method": "exalted",
+   "qty": 8,
+   "cost": 27,
+   "sold": 36,
+   "gold": 49200,
+   "status": "done",
+   "startedAt": null,
+   "soldAt": null,
+   "note": ""
+  },
+  {
+   "id": "seed-3",
+   "item": "Preserved Cranium",
+   "method": "exalted",
+   "qty": 10,
+   "cost": 33,
+   "sold": 44,
+   "gold": 59960,
+   "status": "done",
+   "startedAt": null,
+   "soldAt": null,
+   "note": ""
+  },
+  {
+   "id": "seed-4",
+   "item": "Preserved Cranium",
+   "method": "chaos",
+   "qty": 10,
+   "cost": 42,
+   "sold": 49,
+   "gold": 13240,
+   "status": "done",
+   "startedAt": null,
+   "soldAt": null,
+   "note": ""
+  },
+  {
+   "id": "seed-5",
+   "item": "Preserved Cranium",
+   "method": "exalted",
+   "qty": 10,
+   "cost": 29,
+   "sold": 49,
+   "gold": 55000,
+   "status": "done",
+   "startedAt": "2026-12-24T01:43:00Z",
+   "soldAt": "2026-12-24T01:47:44Z",
+   "note": "Bought at 35 Exalted each"
+  },
+  {
+   "id": "seed-6",
+   "item": "Preserved Cranium",
+   "method": "exalted",
+   "qty": 8,
+   "cost": 29,
+   "sold": 39,
+   "gold": 57720,
+   "status": "done",
+   "startedAt": "2026-12-24T01:49:30Z",
+   "soldAt": "2026-12-24T02:29:27Z",
+   "note": "First bid was outbid and cancelled"
+  },
+  {
+   "id": "seed-7",
+   "item": "Preserved Cranium",
+   "method": "chaos",
+   "qty": 16,
+   "cost": 76,
+   "sold": 78,
+   "gold": 21120,
+   "status": "done",
+   "startedAt": null,
+   "soldAt": null,
+   "note": "Two batches of 8"
+  },
+  {
+   "id": "seed-8",
+   "item": "Preserved Cranium",
+   "method": "exalted",
+   "qty": 19,
+   "cost": 76,
+   "sold": 94,
+   "gold": 133300,
+   "status": "done",
+   "startedAt": "2026-12-24T02:40:30Z",
+   "soldAt": "2026-12-24T03:38:41Z",
+   "note": "Slow to sell: too many at once"
+  },
+  {
+   "id": "seed-9",
+   "item": "Omen of Sinistral Necromancy",
+   "method": "exalted",
+   "qty": 10,
+   "cost": 91.5,
+   "sold": 116,
+   "gold": 186000,
+   "status": "done",
+   "startedAt": "2026-12-25T02:58:00Z",
+   "soldAt": "2026-12-25T03:07:49Z",
+   "note": "Bought at 125 Exalted each"
+  },
+  {
+   "id": "seed-10",
+   "item": "An Audience with the King",
+   "method": "exalted",
+   "qty": 7,
+   "cost": 76.5,
+   "sold": 104,
+   "gold": 149300,
+   "status": "done",
+   "startedAt": "2026-12-25T03:13:00Z",
+   "soldAt": "2026-12-25T03:19:30Z",
+   "note": ""
+  },
+  {
+   "id": "seed-11",
+   "item": "Omen of Sinistral Necromancy",
+   "method": "exalted",
+   "qty": 5,
+   "cost": 47.6,
+   "sold": 57,
+   "gold": 89120,
+   "status": "done",
+   "startedAt": "2026-12-25T03:21:30Z",
+   "soldAt": "2026-12-25T03:25:30Z",
+   "note": ""
+  }
+ ],
+ "start": {
+  "at": "2026-12-25T02:58:00Z",
+  "chaos": 140
+ },
+ "rounds": [
+  {
+   "id": "seed-12",
+   "item": "An Audience with the King",
+   "way": "instant",
+   "target": 3,
+   "bought": 3,
+   "sold": 0,
+   "costChaos": 32.4,
+   "soldChaos": 0,
+   "gold": 36900,
+   "selling": {
+    "qty": 3,
+    "chaos": 44,
+    "at": "2026-12-25T03:28:00Z"
+   },
+   "bidding": null,
+   "startedAt": "2026-12-25T03:25:41Z"
+  }
+ ]
+}
