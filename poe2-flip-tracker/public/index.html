@@ -9,8 +9,8 @@
 <p id="notice" role="status" hidden></p>
 <datalist id="names"></datalist>
 <main>
-<section id="find" hidden><div class="head"><div><h2>Items worth checking</h2><p id="market-info" class="soft"></p></div><button id="refresh" class="main">Refresh prices</button></div>
-<div class="tools"><label>Smallest gap<select id="min-gap"><option value="0.08">8%</option><option value="0.12">12%</option><option value="0.15" selected>15%</option><option value="0.2">20%</option></select></label><label>Sold per day, at least<select id="min-sold"><option value="0">Any</option><option value="500">500</option><option value="1000" selected>1,000</option><option value="3000">3,000</option></select></label><label>Search<input id="search" type="search"></label></div>
+<section id="find" hidden><div class="head"><div><h2>Items worth checking</h2><p id="market-info" class="soft"></p><p id="sized" class="soft"></p></div><button id="refresh" class="main">Refresh prices</button></div>
+<div class="tools"><label>Smallest gap<select id="min-gap"><option value="0.08">8%</option><option value="0.12">12%</option><option value="0.15" selected>15%</option><option value="0.2">20%</option></select></label><label>Sold per day, at least<select id="min-sold"><option value="0">Any</option><option value="500">500</option><option value="1000" selected>1,000</option><option value="3000">3,000</option></select></label><label>Sort by<select id="sort"><option value="profit">Rough profit</option><option value="gap">Biggest gap now</option><option value="steady">Steady gap, 3 days</option></select></label><label>Search<input id="search" type="search"></label></div>
 <div class="scroll"><table><thead><tr><th>Item</th><th>Buy, Exalted</th><th>Sell, Chaos</th><th>Gap now</th><th>Lowest in 3 days</th><th>Sold per day</th><th>Your result</th><th>Rough profit per round</th><th></th></tr></thead><tbody id="rows"></tbody></table></div>
 <p class="soft">These are poe.ninja daily averages, good for choosing what to look at. The live prices in game decide.</p></section>
 

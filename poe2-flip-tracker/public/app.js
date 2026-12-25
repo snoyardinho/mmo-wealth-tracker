@@ -144,13 +144,19 @@ for (const t of ['dragover', 'dragleave', 'drop']) $('drop').addEventListener(t,
 $('file').onchange = (e) => { if (e.target.files[0]) takePicture(e.target.files[0]); e.target.value = ''; };
 
 /* Find items */
+const SORTS = {
+  profit: (a, b) => b.e.profit - a.e.profit || b.r.lowGap - a.r.lowGap,
+  gap: (a, b) => b.r.gap - a.r.gap,
+  steady: (a, b) => Math.min(b.r.gap, b.r.lowGap) - Math.min(a.r.gap, a.r.lowGap),
+};
 function drawFind() {
   const mins = market ? Math.round((Date.now() - Date.parse(market.at)) / 60000) : 0;
   $('market-info').textContent = !market ? 'Press Refresh prices to read poe.ninja.' : `${market.league}, read ${mins < 1 ? 'just now' : mins < 120 ? `${mins} minutes ago` : `${Math.round(mins / 60)} hours ago`}. ${market.checked} items checked${market.failed ? `, ${market.failed} could not be read` : ''}. New prices at most every 5 minutes.`;
   const minGap = num($('min-gap').value), minSold = num($('min-sold').value), text = $('search').value.trim().toLowerCase(), m = { ...state.money, rate: liveRate(), chaos: state.money.chaos + state.money.have / liveRate() };
   const list = (market?.rows ?? [])
     .filter((r) => (text ? r.name.toLowerCase().includes(text) : Math.min(r.gap, r.lowGap) >= minGap && r.soldPerDay >= minSold))
-    .map((r) => ({ r, e: estimate(r, m, feeOf(r.name), state.settings.share) })).sort((a, b) => b.e.profit - a.e.profit || b.r.lowGap - a.r.lowGap);
+    .map((r) => ({ r, e: estimate(r, m, feeOf(r.name), state.settings.share) })).sort(SORTS[$('sort').value]);
+  $('sized').textContent = `Rough profit is worked out for ${n0(state.money.chaos)} chaos, ${n0(state.money.have)} Exalted and ${n0(state.money.gold)} gold. Paste a screenshot with your bag open to update that.`;
   $('rows').replaceChildren(...list.map(({ r, e }) => {
     const own = ownResult(state.trades, r.name);
     return el('tr', {}, cell(r.name), ...[n1(r.ex), r.chaos.toFixed(2), pct(r.gap), pct(r.lowGap), n0(r.soldPerDay)].map((x) => cell(x)),
@@ -330,7 +336,7 @@ for (const k of ['chaos', 'have', 'gold', 'rate']) $(`m-${k}`).onchange = (e) =>
 $('item').onchange = () => { pick(itemNow()); drawTrade(); };
 for (const k of ['cap', 'fee']) $(k).onchange = (e) => { const i = itemNow(); if (!i) return; const o = (state.items[i] ??= {}); if (e.target.value === '') delete o[k]; else o[k] = num(e.target.value); pick(i); change(); };
 $('share').onchange = (e) => { state.settings.share = Number(e.target.value); change(); };
-for (const id of ['min-gap', 'min-sold', 'search']) $(id).oninput = drawFind;
+for (const id of ['min-gap', 'min-sold', 'sort', 'search']) $(id).oninput = drawFind;
 $('by').oninput = drawRatings; $('refresh').onclick = refresh; $('add').onclick = () => edit(null);
 $('money').onsubmit = (e) => e.preventDefault();
 addEventListener('hashchange', show);
