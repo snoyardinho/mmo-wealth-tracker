@@ -28,8 +28,9 @@ export function focus(trades) {
 }
 
 export const sorters = {
+  returnPct: (a, b) => b.returnPct - a.returnPct,
   perTrade: (a, b) => b.perTrade - a.perTrade,
   perGold: (a, b) => b.perGold - a.perGold,
   profit: (a, b) => b.profit - a.profit,
 };
-export const rank = (trades, by = 'perTrade') => focus(trades).sort((a, b) => b.proven - a.proven || sorters[by](a, b));
+export const rank = (trades, by = 'returnPct') => focus(trades).sort((a, b) => b.proven - a.proven || sorters[by](a, b));

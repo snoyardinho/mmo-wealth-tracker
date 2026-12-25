@@ -1,18 +1,18 @@
 {
  "rev": 0,
  "money": {
-  "chaos": 76,
-  "have": 7,
-  "gold": 19617,
-  "rate": 12
+  "chaos": 160,
+  "have": 61,
+  "gold": 363229,
+  "rate": 13.67
  },
  "items": {
   "Omen of Sinistral Necromancy": {
-   "cap": 5,
-   "ex": 87,
-   "ask": 9.9,
-   "now": 9.1,
-   "at": "2026-12-24T03:40:27Z"
+   "cap": 10,
+   "ex": 124,
+   "ask": 11.5,
+   "now": 10.67,
+   "at": "2026-12-25T03:05:06Z"
   },
   "Preserved Cranium": {
    "cap": 10
@@ -127,15 +127,14 @@
    "id": "seed-9",
    "item": "Omen of Sinistral Necromancy",
    "method": "exalted",
-   "qty": 5,
-   "cost": 36.7,
-   "sold": 49,
-   "gold": 63240,
-   "status": "buying",
-   "startedAt": "2026-12-24T03:42:00Z",
-   "soldAt": null,
-   "paid": 440,
-   "note": "Bid 88 Exalted each"
+   "qty": 10,
+   "cost": 91.5,
+   "sold": 116,
+   "gold": 186000,
+   "status": "done",
+   "startedAt": "2026-12-25T02:58:00Z",
+   "soldAt": "2026-12-25T03:07:49Z",
+   "note": "Bought at 125 Exalted each"
   }
  ]
 }

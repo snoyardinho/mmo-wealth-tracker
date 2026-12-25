@@ -184,14 +184,14 @@ $('edit').onclose = () => {
 function drawFocus() {
   const by = $('by').value, groups = rank(state.trades, by), best = groups.find((g) => g.proven && g.profit > 0), done = state.trades.filter((t) => t.status === 'done');
   $('lead').textContent = best ? `Focus on ${best.item}, ${phrase(best.method)}` : 'Not enough finished trades yet';
-  const next = groups.find((g) => !g.proven && g.trades && g.perTrade > (best?.perTrade ?? 0));
-  $('lead2').textContent = best ? `It made ${signed(best.perTrade)} chaos per trade over ${best.trades} trades.${next ? ` ${next.item}, ${phrase(next.method)}, looks even better but only has ${next.trades} finished.` : ''}` : 'Finish 3 trades with the same item and it shows up here.';
+  const next = groups.find((g) => !g.proven && g.trades && g.returnPct > (best?.returnPct ?? 0));
+  $('lead2').textContent = best ? `It made ${pct(best.returnPct)} profit on the chaos you put in, ${signed(best.perTrade)} chaos per trade over ${best.trades} trades.${next ? ` ${next.item}, ${phrase(next.method)}, looks even better but only has ${next.trades} finished.` : ''}` : 'Finish 3 trades with the same item and it shows up here.';
   const last = done.slice(-14), top = Math.max(1, ...last.map((t) => Math.abs(profitOf(t))));
   $('bars').setAttribute('aria-label', `Profit of your last ${last.length} trades: ${last.map((t) => signed(profitOf(t))).join(', ')}`);
   $('bars').replaceChildren(...last.map((t) => { const p = profitOf(t); return el('div', { className: p < 0 ? 'loss' : t.method, title: `${t.qty} × ${t.item}` }, signed(p), el('i', { style: `height:${(Math.abs(p) / top) * 70}%` }), el('small', { textContent: t.method === 'chaos' ? 'Chaos' : 'Exalted' })); }));
   $('ranking').replaceChildren(...groups.map((g) => el('tr', {}, el('td', { textContent: g.item }, g.proven ? null : el('small', { textContent: 'Too few trades to be sure' })),
-    el('td', { textContent: how(g.method) }), el('td', { textContent: g.trades }), profitCell(g.profit), profitCell(g.perTrade),
-    ...[n1(g.perGold), pct(g.returnPct), g.minutes === null ? 'Not timed' : `${n0(g.minutes)} min`].map((x) => el('td', { textContent: x })))));
+    el('td', { textContent: how(g.method) }), el('td', { textContent: g.trades }), el('td', { textContent: pct(g.returnPct) }), profitCell(g.profit), profitCell(g.perTrade),
+    ...[n1(g.perGold), g.minutes === null ? 'Not timed' : `${n0(g.minutes)} min`].map((x) => el('td', { textContent: x })))));
 }
 
 function fillMoney() { for (const k of ['chaos', 'have', 'gold', 'rate']) if (document.activeElement !== $(`m-${k}`)) $(`m-${k}`).value = Math.round(state.money[k] * 100) / 100; }

@@ -11,7 +11,7 @@ You need [Node.js](https://nodejs.org) (LTS, version 20 or newer). Double-click 
 - **Find items** reads poe.ninja when you press Refresh and lists items that sell for more in Chaos than they cost in Exalted. poe.ninja gives daily averages, so use it to choose what to check in game. New prices are fetched at most every 5 minutes.
 - **Calculator** turns the live prices you type into exact swap, buy and sell orders, with profit and gold cost.
 - **My trades** keeps open and finished trades. "I placed the buy order" in the calculator adds one and updates your Chaos, Exalted and gold.
-- **What to focus on** ranks your own finished trades by item and method.
+- **What to focus on** ranks your own finished trades by item and method. It sorts by profit %, which is profit divided by the chaos you put in.
 
 The game has no public price feed for live orders, so live prices are typed by hand.
 

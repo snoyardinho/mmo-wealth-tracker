@@ -33,11 +33,13 @@ test('chaos-only round 7 gives +1 per batch', () => {
 test('gold fees', () => {
   for (const [n, f] of [['Preserved Cranium', 540], ['Omen of Sinistral Necromancy', 1000], ['Perfect Orb of Augmentation', 180], ["Tzamoto's Soul Core of Ferocity", 1000], ["Fenumus' Rune of Agony", 1000], ['Soul Core of Jiquani', 850], ['Perfect Iron Rune', 1500], ['Something New', null]]) assert.equal(feeFor(n), f, n);
 });
-test('seeded rounds add up to +84 and rank by profit per trade', () => {
-  assert.equal(focus(seed.trades).reduce((s, g) => s + g.profit, 0), 84);
-  const [a, b] = rank(seed.trades);
+test('seeded rounds add up and rank by profit percent, proven items first', () => {
+  assert.equal(focus(seed.trades).reduce((s, g) => s + g.profit, 0), 108.5);
+  const [a, b, c] = rank(seed.trades);
   assert.deepEqual([a.method, a.trades, a.profit, a.perTrade], ['exalted', 6, 75, 12.5]);
-  assert.deepEqual([b.method, b.trades, b.profit, b.proven], ['chaos', 2, 9, false]);
+  assert.equal(Math.round(a.returnPct * 100), 35);
+  assert.deepEqual([b.item, b.trades, b.profit, b.proven], ['Omen of Sinistral Necromancy', 1, 24.5, false]);
+  assert.deepEqual([c.method, c.trades, c.profit, c.proven], ['chaos', 2, 9, false]);
 });
 test('cancelled orders cost gold but not profit', () => {
   const [g] = focus([{ item: 'A', method: 'chaos', status: 'cancelled', gold: 5000, cost: 10, sold: 12 }]);

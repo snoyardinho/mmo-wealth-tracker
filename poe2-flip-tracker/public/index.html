@@ -26,9 +26,9 @@
 <div id="open"></div><h3>Finished</h3><div class="scroll"><table><thead><tr><th>Item</th><th>How</th><th>Amount</th><th>Paid</th><th>Sold for</th><th>Profit</th><th>Gold</th><th></th></tr></thead><tbody id="done"></tbody></table></div></section>
 
 <section id="focus" hidden><h2 id="lead"></h2><p id="lead2" class="soft"></p><div id="bars" role="img"></div>
-<div class="head"><h3>By item</h3><label>Rank by<select id="by"><option value="perTrade">Profit per trade</option><option value="perGold">Profit per 30k gold</option><option value="profit">Total profit</option></select></label></div>
-<div class="scroll"><table><thead><tr><th>Item</th><th>How</th><th>Trades</th><th>Total profit</th><th>Per trade</th><th>Per 30k gold</th><th>Return</th><th>Usual time</th></tr></thead><tbody id="ranking"></tbody></table></div>
-<p class="soft">An item needs 3 finished trades before it counts as proven. Cancelled orders only add to the gold cost.</p></section>
+<div class="head"><h3>By item</h3><label>Rank by<select id="by"><option value="returnPct">Profit %</option><option value="perTrade">Profit per trade</option><option value="perGold">Profit per 30k gold</option><option value="profit">Total profit</option></select></label></div>
+<div class="scroll"><table><thead><tr><th>Item</th><th>How</th><th>Trades</th><th>Profit %</th><th>Total profit</th><th>Per trade</th><th>Per 30k gold</th><th>Usual time</th></tr></thead><tbody id="ranking"></tbody></table></div>
+<p class="soft">Profit % is the profit divided by the chaos you put in. An item needs 3 finished trades before it counts as proven. Cancelled orders only add to the gold cost.</p></section>
 </main>
 <dialog id="edit"><form method="dialog"><h3 id="e-title"></h3>
 <label>Item<input id="e-item" list="names" required></label><label>How<select id="e-method"><option value="exalted">With Exalted</option><option value="chaos">Chaos only</option></select></label>
