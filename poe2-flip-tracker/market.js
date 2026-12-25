@@ -55,6 +55,13 @@ export function toRow(item, pairs, divine, type) {
   };
 }
 
+/** Chaos for one, for the last days, newest last. Days without a chaos price use the Exalted one. */
+export function chaosPrices(pairs, divine) {
+  const ch = byDay(pairs.find((p) => p.id === 'chaos')), ex = byDay(pairs.find((p) => p.id === 'exalted'));
+  return [...divine.ex.keys()].filter((d) => divine.ch.has(d)).sort().slice(-4)
+    .map((d) => ({ day: d, chaos: ch.get(d)?.rate || (ex.get(d)?.rate ?? 0) / (divine.ex.get(d).rate / divine.ch.get(d).rate) })).filter((x) => x.chaos > 0);
+}
+
 export async function loadMarket(ninja) {
   const leagues = await ninja.get('/poe2/api/economy/leagues');
   const league = leagues[0]?.id;
@@ -74,10 +81,12 @@ export async function loadMarket(ninja) {
       .filter((l) => (l.volumePrimaryValue ?? 0) >= MIN_OVERVIEW_VOLUME && items.has(l.id) && !['divine', 'exalted', 'chaos'].includes(l.id))
       .map((l) => ({ type: TYPES[i], item: items.get(l.id) }));
   });
+  const [omen, regal] = await Promise.all([['Ritual', 'omen-of-bartering'], ['Currency', 'regal-orb']]
+    .map(([type, id]) => details(type, id).then((d) => chaosPrices(d.pairs ?? [], divine)).catch(() => [])));
   const got = await pool(jobs, 5, (j) => details(j.type, j.item.detailsId));
   const failed = got.filter((x) => !x).length;
   if (jobs.length && failed === jobs.length) throw new Error('poe.ninja sent no prices');
   const rows = got.map((d, i) => d && toRow(jobs[i].item, d.pairs ?? [], divine, jobs[i].type)).filter(Boolean);
   const day = [...divine.ex.keys()].filter((d) => divine.ch.has(d)).sort().pop();
-  return { league, at: new Date().toISOString(), exPerChaos: divine.ex.get(day).rate / divine.ch.get(day).rate, checked: jobs.length, failed: failed + missed.length, rows };
+  return { league, at: new Date().toISOString(), exPerChaos: divine.ex.get(day).rate / divine.ch.get(day).rate, checked: jobs.length, failed: failed + missed.length, rows, vendor: { omen, regal } };
 }

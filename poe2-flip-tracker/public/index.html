@@ -3,7 +3,7 @@
 <meta name="viewport" content="width=device-width,initial-scale=1"><link rel="stylesheet" href="style.css"></head>
 <body>
 <header><h1>PoE2 flips</h1>
-<nav><a href="#find">Find items</a><a href="#trade">Trade</a><a href="#trades">My trades</a><a href="#ratings">Item ratings</a></nav>
+<nav><a href="#find">Find items</a><a href="#trade">Trade</a><a href="#trades">My trades</a><a href="#ratings">Item ratings</a><a href="#gold">Gold</a></nav>
 <form id="money"><label>Chaos<input id="m-chaos" type="number" min="0" step="any"></label><label>Exalted<input id="m-have" type="number" min="0" step="any"></label><label>Gold<input id="m-gold" type="number" min="0"></label><label title="How many Exalted you got for 1 Chaos">Exalted per Chaos<input id="m-rate" type="number" min="0.01" step="any"></label></form>
 </header>
 <p id="notice" role="status" hidden></p>
@@ -28,6 +28,18 @@
 <section id="ratings" hidden><div class="head"><div><h2 id="lead"></h2><p id="lead2" class="soft"></p></div><label>Rank by<select id="by"><option value="returnPct">Profit %</option><option value="perTrade">Profit per trade</option><option value="perGold">Profit per 30k gold</option><option value="profit">Total profit</option></select></label></div>
 <div class="scroll" style="margin-top:12px"><table><thead><tr><th>Item</th><th>How</th><th>Profit %</th><th>Trades</th><th>Per trade</th><th>Per 30k gold</th><th>Usual time</th><th>Total profit</th></tr></thead><tbody id="ranking"></tbody></table></div>
 <p class="soft">Profit % is the profit divided by the chaos you put in. An item needs 3 finished trades before it counts as proven. Cancelled orders only add to the gold cost.</p></section>
+
+<section id="gold" hidden><div class="head"><div><h2 id="g-title"></h2><p id="g-why" class="soft"></p></div><button id="g-refresh" class="main">Refresh prices</button></div>
+<div id="g-rules" class="order"></div>
+<div class="tools"><label>Omens for 1 Chaos<input id="g-omen" type="number" min="0.01" step="any"></label><label>Regals for 1 Chaos<input id="g-regal" type="number" min="0.01" step="any"></label></div>
+<p id="g-price" class="soft"></p>
+<h3>Your items</h3>
+<form id="g-add" class="tools" style="margin-top:0"><label style="width:320px">Item<input id="g-item" autocomplete="off" maxlength="80"></label><label>Colour<select id="g-kind"><option value="rare">Yellow or unique</option><option value="blue">Blue</option></select></label><label>Normal price in gold<input id="g-gold" type="number" min="1" required></label><button class="main">Add</button></form>
+<div class="scroll"><table><thead><tr><th>Item</th><th>Normal price</th><th>After Regal</th><th>Sold with Omen</th><th>Times</th><th>What to do</th><th></th></tr></thead><tbody id="g-items"></tbody></table></div>
+<div id="g-result"></div>
+<h3>If the Omen price changes</h3>
+<div class="scroll"><table><thead><tr><th>Omens for 1 Chaos</th><th>One Omen costs, in gold</th><th>Use it on rares from</th><th>Safe from</th><th>Regal and Omen on blues from</th></tr></thead><tbody id="g-table"></tbody></table></div>
+<p id="g-note" class="soft" style="margin-top:8px"></p></section>
 </main>
 <dialog id="edit"><form method="dialog"><h3 id="e-title"></h3>
 <label>Item<input id="e-item" list="names" required></label><label>How<select id="e-method"><option value="exalted">With Exalted</option><option value="chaos">Chaos only</option></select></label>

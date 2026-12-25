@@ -4,7 +4,7 @@ const exact = {
   'Exalted Orb': 120, 'Chaos Orb': 160, 'Divine Orb': 800,
   'Orb of Augmentation': 20, 'Greater Orb of Augmentation': 60, 'Perfect Orb of Augmentation': 180,
   'Orb of Transmutation': 50, 'Greater Orb of Transmutation': 150, 'Perfect Orb of Transmutation': 450,
-  'Regal Orb': 120, 'Greater Regal Orb': 360, 'Perfect Regal Orb': 1000,
+  'Regal Orb': 120, 'Omen of Bartering': 120, 'Greater Regal Orb': 360, 'Perfect Regal Orb': 1000,
   'Greater Exalted Orb': 360, 'Perfect Exalted Orb': 1000, 'Greater Chaos Orb': 500, 'Perfect Chaos Orb': 1500,
   'Vaal Orb': 160, 'Orb of Alchemy': 200, 'Orb of Chance': 1000, 'Orb of Annulment': 1000,
   "Artificer's Orb": 1000, 'Fracturing Orb': 1000, "Hinekora's Lock": 6000, 'Mirror of Kalandra': 25000,

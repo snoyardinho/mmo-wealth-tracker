@@ -126,3 +126,27 @@ test('store keeps data safe', () => {
   assert.throws(() => new Store(dir, file), /can't be read/);
   assert.equal(fs.readFileSync(path.join(dir, 'flips.json'), 'utf8'), '{broken');
 });
+
+test('gold: limits follow the Omen price', async () => {
+  const G = await import('../public/gold.js');
+  const cost = G.costInGold(6 / 11, 120, 6900), a = G.limits(G.MEASURED, cost, 550), b = G.limits(G.MEASURED, cost * 2, 550);
+  assert.ok(Math.abs(a.even - 1387) < 3 && a.good > 1900 && a.good < 2300 && a.safe > 3000 && a.safe < 3700, JSON.stringify([a.even, a.good, a.safe]));
+  assert.ok(Math.abs(b.good / a.good - 2) < 1e-9);
+  assert.ok(Math.abs(a.sums.reduce((s, [, p]) => s + p, 0) - 1) < 1e-9);
+  assert.ok(G.chance(a.sums, 2500, cost) > 0.85 && G.chance(a.sums, 1000, cost) < 0.2);
+  assert.deepEqual([{ price: 3000 }, { price: 1500 }, { blue: true, price: 1000 }, { blue: true, price: 1000, after: 2500 }, { blue: true, price: 1000, after: 1500 }, { blue: true, price: 300 }].map((i) => G.advise(i, a)), ['omen', 'sell', 'regal-omen', 'omen', 'sell', 'sell']);
+});
+test('gold: the second real test adds up', async () => {
+  const G = await import('../public/gold.js');
+  const rows = [[3468, 0, 31212], [3052, 0, 508], [2529, 0, 2529], [2327, 0, 13962], [2258, 0, 1129], [889, 2192, 10960], [863, 2348, 25828], [817, 1923, 3846], [813, 1780, 7120], [707, 1608, 1608]];
+  const r = G.batchResult(rows.map(([price, after, sold]) => ({ blue: !!after, price, after, sold })), 6 / 11, 1 / 16, 6900);
+  assert.equal(r.end, 102375); assert.equal(r.plain, 17723); assert.equal(r.extra, 82852); assert.ok(r.profit > 5.9 && r.profit < 6.4);
+});
+test('gold: typed price counts for 2 hours, value of chaos comes from trades', async () => {
+  const G = await import('../public/gold.js'), at = Date.parse('2026-12-25T12:00:00Z');
+  assert.equal(G.priceNow({ perChaos: 2, at: '2026-12-25T11:00:00Z' }, 0.6, at).chaos, 0.5);
+  assert.equal(G.priceNow({ perChaos: 2, at: '2026-12-25T09:00:00Z' }, 0.6, at).chaos, 0.6);
+  assert.equal(G.priceNow(null, undefined, at), null);
+  const t = { status: 'done', cost: 10, sold: 15, gold: 30000 };
+  assert.equal(G.goldPerChaos([t, t, t]).value, 6000); assert.equal(G.goldPerChaos([t]).value, 6900); assert.equal(G.goldPerChaos([{ ...t, sold: 5 }, t, { ...t, sold: 5 }]).value, 6900);
+});

@@ -6,12 +6,13 @@ A small local program for flipping items on the Path of Exile 2 Currency Exchang
 
 You need [Node.js](https://nodejs.org) (LTS, version 20 or newer). Double-click `start.bat`. It opens http://localhost:5178. Keep the black window open while you use it. There is nothing to install.
 
-## The four pages
+## The five pages
 
 - **Find items** reads poe.ninja when you press Refresh and lists items that sell for more in Chaos than they cost in Exalted. poe.ninja gives daily averages, so use it to choose what to check in game. New prices are fetched at most every 5 minutes. "Your result" is the profit % you really made with that item. Sort by rough profit, by the biggest gap now, or by the gap that held for 3 days. Rough profit uses the money the program last saw, so paste a screenshot with your bag open first.
 - **Trade** does the numbers. Hold Alt in game, take a screenshot, press Ctrl+V. It reads the item names, both price lists, and the Chaos, Exalted and gold in your bag. Then it plans how many to buy, starts a round, and shows one order at a time.
 - **My trades** keeps every finished trade. "Start counting from now" is a clean slate: older trades stay in the list and in the ratings.
 - **Item ratings** ranks your own finished trades by profit %, which is profit divided by the chaos you put in. An item is proven after 3 trades.
+- **Gold** tells you which vendor items deserve a Regal Orb and an Omen of Bartering. The limits follow the Omen price: it uses the poe.ninja average, or the price you typed for the next 2 hours. Add your items with their vendor price, and it says what to do with each one. "Finish and learn from these" adds your results to the odds.
 
 ## How it decides
 
@@ -36,6 +37,7 @@ The first start loads the 8 rounds traded on 2026-12-24 and the open Omen order.
 
 ## Rules it uses
 
+- Gold page: one Omen costs its chaos price in gold plus the 120 fee. One chaos counts as the gold your own trades used to earn it. "From" is the item price where 10 items with one Omen each end in profit 80% of the time, "safe" is 95%, based on your measured sales. Low results are bought back and sold normally, and a second Omen on the same item gives the same price again.
 - Bid 1 Exalted above the top buyer, or 2% on pricier items. Sell just under the first seller.
 - A gap of 15% or more is a go, 8 to 15% is small, less is a skip.
 - "Rough profit per round" is limited by your money and by about 0.5% of what sells per day.

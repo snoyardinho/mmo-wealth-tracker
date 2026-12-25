@@ -5,6 +5,7 @@ import { readScreen } from './read.js';
 import { NAMES } from './glyphs.js';
 import { toLists, outOfOrder } from './lists.js';
 import * as S from './steps.js';
+import * as G from './gold.js';
 
 const $ = (id) => document.getElementById(id);
 const num = (x) => Math.max(0, Number(x) || 0);
@@ -15,7 +16,7 @@ const pct = (x) => `${Math.round(x * 100)}%`;
 const signed = (x) => `${x < 0 ? '−' : '+'}${n1(Math.abs(x))}`;
 const count = (n, one) => `${n0(n)} ${one}${n === 1 ? '' : 's'}`;
 const how = (m) => (m === 'chaos' ? 'Chaos only' : 'With Exalted');
-const VIEWS = ['find', 'trade', 'trades', 'ratings'];
+const VIEWS = ['find', 'trade', 'trades', 'ratings', 'gold'];
 
 /** Small element builder. Text always goes in as text, never as HTML. */
 function el(tag, props = {}, ...kids) {
@@ -57,6 +58,7 @@ const change = () => { fillAll(); save(); };
 
 /** Older data files have no rounds, lists or names yet. */
 function upgrade(s) {
+  s.gold ??= { items: [], omens: G.MEASURED.omens, regals: G.MEASURED.regals };
   s.items ??= {}; s.lists ??= {}; s.names ??= {}; s.rounds ??= []; s.settings ??= {}; s.settings.share ??= 0.667; s.other ??= 0;
   for (const t of s.trades.filter((x) => x.status === 'buying' || x.status === 'selling')) {
     const r = { ...S.newRound(t.item, t.method === 'chaos' ? 'chaos' : 'bid', t.qty, t.startedAt ?? now()), id: t.id }, g = Math.min(t.gold, t.sold * 160);
@@ -167,9 +169,10 @@ function drawFind() {
   if (market && !list.length) $('rows').append(el('tr', {}, el('td', { colSpan: 9, textContent: 'Nothing fits. Try a smaller gap or fewer sold per day.' })));
 }
 async function refresh() {
-  $('refresh').disabled = true; $('refresh').textContent = 'Reading poe.ninja...';
+  for (const id of ['refresh', 'g-refresh']) { $(id).disabled = true; $(id).textContent = 'Reading poe.ninja...'; }
   try { market = (await api('/api/market', { method: 'POST' })).body; notice(); } catch (e) { notice(`Prices were not updated: ${e.message}`, null, true); }
-  $('refresh').disabled = false; $('refresh').textContent = 'Refresh prices'; names(); drawFind(); drawTrade();
+  for (const id of ['refresh', 'g-refresh']) { $(id).disabled = false; $(id).textContent = 'Refresh prices'; }
+  names(); drawFind(); drawTrade(); drawGold();
 }
 function names() {
   const all = new Set([...(market?.rows ?? []).map((r) => r.name), ...Object.keys(state.lists), ...state.trades.map((t) => t.item)]);
@@ -324,8 +327,60 @@ function drawRatings() {
     cell(g.trades), cell(signed(g.perTrade), colour(g.perTrade)), cell(n1(g.perGold)), cell(g.minutes === null ? 'Not timed' : `${n0(g.minutes)} min`), cell(signed(g.profit), colour(g.profit)))));
 }
 
+/* Gold */
+const round50 = (x) => (Number.isFinite(x) ? n0(Math.ceil(x / 50) * 50) : 'never');
+function goldNow() {
+  const last = (k) => market?.vendor?.[k]?.at(-1)?.chaos, value = G.goldPerChaos(state.trades);
+  const omen = G.priceNow(state.gold.omenPrice, last('omen')) ?? { chaos: 6 / 11, from: 'usual' }, regal = G.priceNow(state.gold.regalPrice, last('regal')) ?? { chaos: 1 / 16, from: 'usual' };
+  const omenCost = G.costInGold(omen.chaos, G.OMEN_FEE, value.value), regalCost = G.costInGold(regal.chaos, G.REGAL_FEE, value.value);
+  return { value, omen, regal, omenCost, regalCost, lim: G.limits(state.gold, omenCost, regalCost) };
+}
+const ADVICE = { omen: ['Sell with 1 Omen', 'ok'], 'regal-omen': ['Regal, then 1 Omen', 'ok'], regal: ['Regal, then sell normally', 'warn'], sell: ['Sell normally, no Omen', ''] };
+function drawGold() {
+  const g = goldNow(), { lim } = g, days = market?.vendor?.omen ?? [], old = days.slice(0, -1), usual = old.reduce((s, d) => s + d.chaos, 0) / old.length;
+  const move = old.length ? g.omen.chaos / usual - 1 : 0;
+  $('g-title').textContent = `Use an Omen on rares worth ${round50(lim.good)} gold or more`;
+  $('g-why').textContent = `Omens are ${Math.abs(move) < 0.08 ? 'at their usual price' : move > 0 ? `${pct(move)} more expensive than in the last days, so only better items are worth it` : `${pct(-move)} cheaper than in the last days, so more items are worth it`}.`;
+  $('g-rules').replaceChildren(...[['Blue items: Regal, then Omen', `from ${round50(lim.blueOmen)}`], ['Rares: 1 Omen', `from ${round50(lim.good)}`], ['Safest', `from ${round50(lim.safe)}`], ['Everything cheaper', 'sell normally']].map(([a, b]) => el('div', {}, el('span', { textContent: a }), el('b', { textContent: b }))));
+  for (const k of ['omen', 'regal']) if (document.activeElement !== $(`g-${k}`)) $(`g-${k}`).value = Math.round(100 / g[k].chaos) / 100;
+  const from = { typed: 'the price you typed, used for 2 hours', average: 'the poe.ninja average for today', usual: 'the last price I know, press Refresh prices' };
+  $('g-price').textContent = `Omen: ${from[g.omen.from]}. Regal: ${from[g.regal.from]}. One Omen costs you ${n0(g.omenCost)} gold in total, one Regal ${n0(g.regalCost)}. This counts 1 chaos as ${n0(g.value.value)} gold${g.value.trades ? `, which is what your ${n0(g.value.trades)} trades really used to earn 1 chaos` : ''}.`;
+
+  const items = state.gold.items;
+  $('g-items').replaceChildren(...items.map((i) => {
+    const normal = i.after || i.price, low = i.sold && i.sold < normal, [text, kind] = i.sold ? (low ? ['Buy it back, sell without an Omen', 'warn'] : ['Done', 'ok']) : ADVICE[G.advise(i, lim)];
+    const box = (k, label) => el('input', { type: 'number', min: 0, value: i[k] || '', ariaLabel: `${label}, ${i.item}`, style: 'width:110px', onchange: (e) => { i[k] = num(e.target.value); change(); } });
+    return el('tr', {}, el('td', { textContent: i.item }, el('small', { textContent: i.blue ? 'Blue' : 'Yellow or unique' })), cell(n0(i.price)), el('td', {}, i.blue ? box('after', 'After Regal') : ''), el('td', {}, box('sold', 'Sold with Omen')),
+      cell(i.sold ? `x${n2(i.sold / normal)}` : '', i.sold ? (low ? 'minus' : 'plus') : ''), el('td', {}, el('span', { className: `badge ${kind}`, textContent: text })),
+      el('td', {}, button('Remove', () => { const at = items.indexOf(i); items.splice(at, 1); change(); notice(`Removed ${i.item}.`, () => state.gold.items.splice(at, 0, i)); }, 'link')));
+  }));
+  if (!items.length) $('g-items').append(el('tr', {}, el('td', { colSpan: 7, className: 'soft', textContent: 'Add the items you collected with their vendor price. You see right away what to do with each one.' })));
+  const r = G.batchResult(items, g.omen.chaos, g.regal.chaos, g.value.value);
+  $('g-result').replaceChildren(...(r.omens ? [el('div', { className: 'order' }, ...[['Extra gold', `${r.extra < 0 ? '−' : '+'}${n0(Math.abs(r.extra))}`], ['Omens and Regals cost', `${n1(r.chaos)} chaos`], ['Gold for each chaos', n0(r.perChaos)], ['Worth it above', n0(g.value.value)]].map(([a, b]) => el('div', {}, el('span', { textContent: a }), el('b', { textContent: b })))),
+    say(`${r.profit >= 0 ? 'In profit' : 'Not in profit yet'}: after trading with that gold you would be at about ${signed(r.profit)} chaos. Low results count at the normal price, because you buy those back.`, r.profit >= 0 ? 'good' : 'tip'),
+    el('div', { className: 'buttons' }, button('Finish and learn from these', finishGold, 'main'))] : []));
+
+  const row = (per, mark) => { const c = G.costInGold(1 / per, G.OMEN_FEE, g.value.value), l = G.limits(state.gold, c, g.regalCost); return el('tr', {}, el('td', { textContent: n2(per) }, mark ? el('small', { textContent: 'Now' }) : null), ...[n0(c), round50(l.good), round50(l.safe), round50(l.blueOmen)].map((x) => cell(x))); };
+  const mine = 1 / g.omen.chaos;
+  $('g-table').replaceChildren(...[[mine, true], ...[4, 3, 2.5, 2, 1.5, 1, 0.75, 0.5].filter((x) => Math.abs(x / mine - 1) > 0.07).map((x) => [x, false])].sort((a, b) => b[0] - a[0]).map((x) => row(...x)));
+  $('g-note').textContent = `Based on ${count(state.gold.omens.length, 'Omen sale')} and ${count(state.gold.regals.length, 'Regal')} you measured. "From" means an 80% chance to end in profit over 10 items, "safe" means 95%. One Omen per item: a second one gives the same price again.`;
+}
+function finishGold() {
+  const before = structuredClone(state.gold), sold = state.gold.items.filter((i) => i.sold);
+  state.gold.omens = [...state.gold.omens, ...sold.map((i) => [i.after || i.price, i.sold])];
+  state.gold.regals = [...state.gold.regals, ...sold.filter((i) => i.blue && i.after).map((i) => [i.price, i.after])];
+  state.gold.items = state.gold.items.filter((i) => !i.sold); change();
+  notice(`Learned from ${count(sold.length, 'sale')}. The limits above now use them too.`, () => { state.gold = before; });
+}
+$('g-add').onsubmit = (e) => {
+  e.preventDefault(); const price = num($('g-gold').value); if (!price) return;
+  state.gold.items.push({ item: $('g-item').value.trim() || 'Item', blue: $('g-kind').value === 'blue', price, after: 0, sold: 0 });
+  $('g-item').value = $('g-gold').value = ''; $('g-item').focus(); change();
+};
+for (const k of ['omen', 'regal']) $(`g-${k}`).onchange = (e) => { const v = num(e.target.value); if (v) state.gold[`${k}Price`] = { perChaos: v, at: now() }; else delete state.gold[`${k}Price`]; e.target.blur(); change(); };
+
 function fillMoney() { for (const k of ['chaos', 'have', 'gold', 'rate']) if (document.activeElement !== $(`m-${k}`)) $(`m-${k}`).value = Math.round(state.money[k] * 100) / 100; }
-function fillAll() { fillMoney(); drawFind(); drawTrade(); drawTrades(); drawRatings(); }
+function fillAll() { fillMoney(); drawFind(); drawTrade(); drawTrades(); drawRatings(); drawGold(); }
 function show() {
   const id = VIEWS.includes(location.hash.slice(1)) ? location.hash.slice(1) : 'find';
   for (const v of VIEWS) $(v).hidden = v !== id;
@@ -337,7 +392,7 @@ $('item').onchange = () => { pick(itemNow()); drawTrade(); };
 for (const k of ['cap', 'fee']) $(k).onchange = (e) => { const i = itemNow(); if (!i) return; const o = (state.items[i] ??= {}); if (e.target.value === '') delete o[k]; else o[k] = num(e.target.value); pick(i); change(); };
 $('share').onchange = (e) => { state.settings.share = Number(e.target.value); change(); };
 for (const id of ['min-gap', 'min-sold', 'sort', 'search']) $(id).oninput = drawFind;
-$('by').oninput = drawRatings; $('refresh').onclick = refresh; $('add').onclick = () => edit(null);
+$('by').oninput = drawRatings; $('refresh').onclick = refresh; $('g-refresh').onclick = refresh; $('add').onclick = () => edit(null);
 $('money').onsubmit = (e) => e.preventDefault();
 addEventListener('hashchange', show);
 
