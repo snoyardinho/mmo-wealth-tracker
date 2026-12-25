@@ -6,10 +6,13 @@ export const OMEN_FEE = 120, REGAL_FEE = 120;
 const GOOD = 0.8, SAFE = 0.95, BATCH = 10;
 const TYPED_FOR = 2 * 60 * 60 * 1000;
 
-/** The 20 Omen sales and 8 Regals measured on 2026-12-25: [normal price, price with the Omen] and [blue price, rare price]. */
+/** Third test: 7 big hits, and 13 low ones that were sold back at about their normal price (2,362 on average). */
+export const TEST_3 = [[2354, 23540], [2594, 25940], [2113, 16904], [2965, 32615], [3066, 33726], [2493, 27423], [2280, 15960], ...Array.from({ length: 13 }, () => [2362, 2362])];
+
+/** The 40 Omen sales and 8 Regals measured on 2026-12-25: [normal price, price with the Omen] and [blue price, rare price]. */
 export const MEASURED = {
   omens: [[1884, 209], [1274, 7644], [1403, 467], [3722, 1861], [3419, 34190], [2467, 12335], [1517, 505], [1863, 465], [1088, 108], [2176, 17408],
-    [3468, 31212], [3052, 508], [2529, 2529], [2327, 13962], [2258, 1129], [2192, 10960], [2348, 25828], [1923, 3846], [1780, 7120], [1608, 1608]],
+    [3468, 31212], [3052, 508], [2529, 2529], [2327, 13962], [2258, 1129], [2192, 10960], [2348, 25828], [1923, 3846], [1780, 7120], [1608, 1608], ...TEST_3],
   regals: [[756, 1884], [1043, 2467], [888, 2176], [889, 2192], [863, 2348], [817, 1923], [813, 1780], [707, 1608]],
 };
 

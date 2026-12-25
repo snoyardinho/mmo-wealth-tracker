@@ -1,7 +1,8 @@
-// Reads poe.ninja's PoE2 economy pages and finds items that sell for more in Chaos than they cost in Exalted.
+// Reads poe.ninja's PoE2 economy pages and the game's hourly trades, and finds items that sell for more than they cost.
+// poe.ninja's volumes are Divine per HOUR (checked against the game's own numbers on 2026-12-25).
 const TYPES = ['Currency', 'Fragments', 'Abyss', 'UncutGems', 'LineageSupportGems', 'Essences', 'SoulCores', 'Idols', 'Runes', 'Ritual', 'Expedition', 'Delirium', 'Breach', 'Verisium'];
-const MIN_OVERVIEW_VOLUME = 60; // Divine per day over all pairs
-const MIN_PAIR_VOLUME = 20; // Divine per day in each of the two pairs
+const MIN_OVERVIEW_VOLUME = 60; // Divine per hour over all pairs
+const MIN_PAIR_VOLUME = 20; // Divine per hour in each of the two pairs
 const HEADERS = { 'User-Agent': 'poe2-flip-tracker/0.1 (local personal tool)', Accept: 'application/json' };
 
 export class Ninja {
@@ -50,8 +51,8 @@ export function toRow(item, pairs, divine, type) {
   return {
     name: item.name, type, ex: last.ex, chaos: last.chaos, gap: last.gap,
     lowGap: Math.min(...history.map((h) => h.gap)), history,
-    boughtPerDay: Math.round((ex.get(full).volume * divine.ex.get(full).rate) / ex.get(full).rate),
-    soldPerDay: Math.round((ch.get(full).volume * divine.ch.get(full).rate) / ch.get(full).rate),
+    boughtPerHour: Math.round((ex.get(full).volume * divine.ex.get(full).rate) / ex.get(full).rate),
+    soldPerHour: Math.round((ch.get(full).volume * divine.ch.get(full).rate) / ch.get(full).rate),
   };
 }
 
@@ -62,10 +63,23 @@ export function chaosPrices(pairs, divine) {
     .map((d) => ({ day: d, chaos: ch.get(d)?.rate || (ex.get(d)?.rate ?? 0) / (divine.ex.get(d).rate / divine.ch.get(d).rate) })).filter((x) => x.chaos > 0);
 }
 
-export async function loadMarket(ninja) {
+/** Puts the game's hourly prices over poe.ninja's daily ones. Items only one side knows stay in the list. */
+export function mergeHourly(rows, hourly) {
+  const all = new Map(rows.map((r) => [r.name, r]));
+  for (const h of hourly?.rows ?? []) {
+    const r = all.get(h.name) ?? { name: h.name, type: null }, e = h.exalted;
+    if (e) Object.assign(r, { ex: e.buy, chaos: e.sell, gap: e.gap, lowGap: e.low, boughtPerHour: e.perHour, soldPerHour: e.perHour, exalted: e });
+    if (h.divine) r.divine = h.divine;
+    all.set(h.name, r);
+  }
+  return [...all.values()];
+}
+
+export async function loadMarket(ninja, hours) {
   const leagues = await ninja.get('/poe2/api/economy/leagues');
   const league = leagues[0]?.id;
   if (!league) throw new Error('poe.ninja sent no league');
+  const early = hours?.load(league).then((value) => ({ value }), (error) => ({ error }));
   const q = `league=${encodeURIComponent(league)}`;
   const api = '/poe2/api/economy/exchange/current';
   const details = (type, id) => ninja.get(`${api}/details?${q}&type=${type}&id=${encodeURIComponent(id)}`);
@@ -87,6 +101,7 @@ export async function loadMarket(ninja) {
   const failed = got.filter((x) => !x).length;
   if (jobs.length && failed === jobs.length) throw new Error('poe.ninja sent no prices');
   const rows = got.map((d, i) => d && toRow(jobs[i].item, d.pairs ?? [], divine, jobs[i].type)).filter(Boolean);
+  const h = await early, hourly = h?.value ? { until: h.value.until, hours: h.value.hours, exPerChaos: h.value.exPerChaos, chaosPerDivine: h.value.chaosPerDivine } : null;
   const day = [...divine.ex.keys()].filter((d) => divine.ch.has(d)).sort().pop();
-  return { league, at: new Date().toISOString(), exPerChaos: divine.ex.get(day).rate / divine.ch.get(day).rate, checked: jobs.length, failed: failed + missed.length, rows, vendor: { omen, regal } };
+  return { league, at: new Date().toISOString(), exPerChaos: hourly?.exPerChaos ?? divine.ex.get(day).rate / divine.ch.get(day).rate, hourly, hourlyError: h?.error?.message ?? null, checked: jobs.length, failed: failed + missed.length, rows: mergeHourly(rows, h?.value), vendor: { omen, regal } };
 }

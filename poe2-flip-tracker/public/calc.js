@@ -80,9 +80,9 @@ export function planChaos(sell, qty, fee) {
   return { qty, cost, sell: s.chaos, profit: s.chaos - cost, gap: s.chaos / cost - 1, gold: qty * fee + s.chaos * CHAOS_FEE };
 }
 
-/** Rough profit for one round from poe.ninja averages, sized to what the market can absorb. */
+/** Rough profit for one round, sized to a tenth of what the slower side trades in an hour. */
 export function estimate(row, money, fee, share = 1) {
-  const cap = Math.max(1, Math.floor(row.soldPerDay * 0.005));
+  const cap = Math.max(1, Math.floor(Math.min(row.soldPerHour, row.boughtPerHour) * 0.1));
   const cost = row.ex / money.rate;
   const goldEach = row.ex * EX_FEE + (fee ?? 1000) + row.chaos * CHAOS_FEE;
   const qty = Math.max(0, Math.min(cap, Math.floor((money.chaos * share) / cost), Math.floor(money.gold / goldEach)));

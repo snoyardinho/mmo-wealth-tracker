@@ -7,7 +7,9 @@ import { estimate, askBelow, planFlip, sellPlan, swapOrder, exaltedRoom } from '
 import * as S from '../public/steps.js';
 import { feeFor } from '../public/fees.js';
 import { rank, focus, learnedCap, ownResult } from '../public/stats.js';
-import { toRow } from '../market.js';
+import { toRow, mergeHourly } from '../market.js';
+import { digest, hourlyRows } from '../hourly.js';
+import * as P from '../public/plan.js';
 import { Store } from '../store.js';
 
 const seed = JSON.parse(fs.readFileSync(new URL('../seed/flips.json', import.meta.url)));
@@ -109,10 +111,10 @@ const divine = { ex: new Map(), ch: new Map() };
 for (const d of ['2026-12-22', '2026-12-23', '2026-12-24']) { divine.ex.set(d, { rate: 300 }); divine.ch.set(d, { rate: 25 }); }
 test('finder compares the two prices and drops thin items', () => {
   const r = toRow({ name: 'X' }, [pair('exalted', 48, 100), pair('chaos', 5, 100)], divine, 'Abyss');
-  assert.equal(Math.round(r.gap * 100), 25); assert.equal(r.boughtPerDay, 625); assert.equal(r.soldPerDay, 500);
+  assert.equal(Math.round(r.gap * 100), 25); assert.equal(r.boughtPerHour, 625); assert.equal(r.soldPerHour, 500);
   assert.equal(toRow({ name: 'X' }, [pair('exalted', 48, 5), pair('chaos', 5, 100)], divine, 'Abyss'), null);
   assert.equal(toRow({ name: 'X' }, [pair('chaos', 5, 100)], divine, 'Abyss'), null);
-  assert.equal(estimate(r, { chaos: 100, gold: 1e6, rate: 12 }, 540).qty, 2);
+  assert.equal(estimate(r, { chaos: 100, gold: 1e6, rate: 12 }, 540).qty, 25);
 });
 test('store keeps data safe', () => {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'flip-'));
@@ -129,7 +131,8 @@ test('store keeps data safe', () => {
 
 test('gold: limits follow the Omen price', async () => {
   const G = await import('../public/gold.js');
-  const cost = G.costInGold(6 / 11, 120, 6900), a = G.limits(G.MEASURED, cost, 550), b = G.limits(G.MEASURED, cost * 2, 550);
+  const cost = G.costInGold(6 / 11, 120, 6900), first = { ...G.MEASURED, omens: G.MEASURED.omens.slice(0, 20) }, a = G.limits(first, cost, 550), b = G.limits(first, cost * 2, 550);
+  assert.equal(G.MEASURED.omens.length, 40);
   assert.ok(Math.abs(a.even - 1387) < 3 && a.good > 1900 && a.good < 2300 && a.safe > 3000 && a.safe < 3700, JSON.stringify([a.even, a.good, a.safe]));
   assert.ok(Math.abs(b.good / a.good - 2) < 1e-9);
   assert.ok(Math.abs(a.sums.reduce((s, [, p]) => s + p, 0) - 1) < 1e-9);
@@ -149,4 +152,51 @@ test('gold: typed price counts for 2 hours, value of chaos comes from trades', a
   assert.equal(G.priceNow(null, undefined, at), null);
   const t = { status: 'done', cost: 10, sold: 15, gold: 30000 };
   assert.equal(G.goldPerChaos([t, t, t]).value, 6000); assert.equal(G.goldPerChaos([t]).value, 6900); assert.equal(G.goldPerChaos([{ ...t, sold: 5 }, t, { ...t, sold: 5 }]).value, 6900);
+});
+
+// One hour as the game sends it: 12 Exalted per Chaos, 25 Chaos per Divine. [item id, amount, currency, paid]
+const I = 'Metadata/Items/', [CH, DV, EX, CORE, IRON] = ['Currency/CurrencyRerollRare', 'Currency/CurrencyModValues', 'Currency/CurrencyAddModToRare', 'Currency/CurrencyIncursionModifySoulCore', 'SoulCores/RuneEnhancePerfect'];
+const market = (a, qa, b, qb, league = 'L') => ({ league, market_pair: [I + a, I + b], volume_traded: { [I + a]: qa, [I + b]: qb } });
+const hour = (core) => ({ markets: [market(CH, 100, EX, 1200), market(CH, 2500, DV, 100), market(CORE, 100, EX, core), market(CH, 34000, CORE, 2000), market(IRON, 600, CH, 18000), market(DV, 720, IRON, 500), market(CORE, 5, EX, 5, 'HC L')] });
+const names = JSON.parse(fs.readFileSync(new URL('../seed/ids.json', import.meta.url))), iron = names[IRON];
+test('hourly trades: both directions of a pair, own league only', () => {
+  const d = digest(hour(16800), 'L');
+  assert.deepEqual([d.exPerChaos, d.chaosPerDivine, d.items['Core Destabiliser'].exalted, d.items['Core Destabiliser'].chaos], [12, 25, [100, 168], [2000, 17]]);
+  assert.equal(digest({ markets: [] }, 'L'), null);
+  assert.equal(new Set(Object.values(names)).size, Object.keys(names).length, 'every name once');
+});
+test('a crash hour cannot fake a gap', () => {
+  const usual = Array.from({ length: 7 }, () => digest(hour(16800), 'L')), rows = hourlyRows([digest(hour(4000), 'L'), ...usual]), core = rows.find((r) => r.name === 'Core Destabiliser');
+  assert.ok(Math.abs(core.exalted.buy - 168) < 1e-9); assert.equal(Math.round(core.exalted.gap * 1000), 214); assert.equal(core.exalted.perHour, 100);
+  assert.equal(core.divine, null);
+  const r = rows.find((x) => x.name === iron).divine; assert.equal(Math.round(r.gap * 100), 20); assert.deepEqual([r.open, r.hours], [8, 8]);
+});
+test('an item that stopped trading is left out, and poe.ninja rows stay', () => {
+  const quiet = digest({ markets: hour(1).markets.slice(0, 2) }, 'L');
+  assert.equal(hourlyRows([quiet, quiet, digest(hour(16800), 'L')]).length, 0);
+  const rows = mergeHourly([{ name: 'Only ninja', ex: 1, chaos: 2 }], { rows: hourlyRows([digest(hour(16800), 'L')]) });
+  assert.deepEqual(rows.map((r) => r.name).sort(), ['Core Destabiliser', 'Only ninja', iron].sort());
+  assert.equal(mergeHourly([{ name: 'Only ninja' }], undefined).length, 1);
+});
+test('plan stays inside the money, and sells for whole Divines', () => {
+  const rates = { exPerChaos: 12, chaosPerDivine: 25 }, list = P.ways(hourlyRows([digest(hour(16800), 'L')]), feeFor).filter(P.goodEnough);
+  assert.equal(list.length, 2);
+  for (const [chaos, gold] of [[341, 17151], [341, 650000], [60, 40000], [2000, 5e6], [20, 100]]) for (const most of [1, 4]) {
+    const p = P.planRound(list, { chaos, gold }, rates, most, 0.667);
+    assert.ok(p.cost <= chaos + 1e-6 && p.gold <= gold && p.lines.length <= most, JSON.stringify([chaos, gold, p.cost, p.gold]));
+    for (const l of p.lines) { assert.ok(l.cost <= chaos * 0.667 + 1e-6 && l.qty <= l.cap && l.profit > 0); assert.equal(l.get, Math.floor(l.get)); }
+  }
+  assert.equal(P.planRound(list, { chaos: 20, gold: 100 }, rates).lines.length, 0);
+  assert.ok(P.planRound(list, { chaos: 341, gold: 650000 }, rates).lines.length === 2);
+});
+test('a Divine sale may take a bit more of the market when 1 Divine needs it', () => {
+  const cap = (perHour, sell) => P.ways([{ name: 'A', divine: { sell, perHour } }], () => 1)[0].cap;
+  assert.deepEqual([cap(25, 0.46), cap(8, 0.3), cap(600, 1.4)], [3, 1, 60]);
+});
+test('plan limits leave exactly 15%, and the swap uses the Exalted you hold', () => {
+  const rates = { exPerChaos: 12, chaosPerDivine: 25 }, c = { way: 'exalted', name: 'A', buy: 168, sell: 17, fee: 250, cap: 10 }, l = P.line(c, 8, rates), lim = P.limitsFor(l, rates);
+  assert.ok(Math.abs(17 / (lim.pay / 12) - 1.15) < 1e-9 && Math.abs(lim.get / 14 - 1.15) < 1e-9);
+  assert.equal(l.gold, 1344 * 120 + 8 * 250 + 136 * 160);
+  assert.deepEqual(P.firstSwap([l], 144, rates), { need: 1344, want: 1200, chaos: 100 });
+  assert.equal(P.firstSwap([l], 5000, rates).want, 0);
 });

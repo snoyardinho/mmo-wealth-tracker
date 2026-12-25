@@ -4,6 +4,7 @@ import path from 'node:path';
 import { exec } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 import { Ninja, loadMarket } from './market.js';
+import { Hourly } from './hourly.js';
 import { Store } from './store.js';
 
 const here = path.dirname(fileURLToPath(import.meta.url));
@@ -14,13 +15,14 @@ const MIME = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css
 
 const store = new Store(dataDir, path.join(here, 'seed', 'flips.json'));
 const ninja = new Ninja(process.env.NINJA_BASE);
+const hourly = new Hourly(path.join(dataDir, 'hours.json'), process.env.EXCHANGE_BASE);
 const cacheFile = path.join(dataDir, 'market.json');
 let market = null, running = null;
 try { market = JSON.parse(fs.readFileSync(cacheFile, 'utf8')); } catch { /* first run */ }
 
 function refresh() {
   if (market && Date.now() - Date.parse(market.at) < MIN_REFRESH_MS) return Promise.resolve(market);
-  running ??= loadMarket(ninja)
+  running ??= loadMarket(ninja, hourly)
     .then((m) => { market = m; fs.writeFileSync(cacheFile, JSON.stringify(m)); return m; })
     .finally(() => { running = null; });
   return running;

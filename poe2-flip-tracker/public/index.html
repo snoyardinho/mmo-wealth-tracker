@@ -3,16 +3,22 @@
 <meta name="viewport" content="width=device-width,initial-scale=1"><link rel="stylesheet" href="style.css"></head>
 <body>
 <header><h1>PoE2 flips</h1>
-<nav><a href="#find">Find items</a><a href="#trade">Trade</a><a href="#trades">My trades</a><a href="#ratings">Item ratings</a><a href="#gold">Gold</a></nav>
+<nav><a href="#plan">Plan</a><a href="#find">Find items</a><a href="#trade">Trade</a><a href="#trades">My trades</a><a href="#ratings">Item ratings</a><a href="#gold">Gold</a></nav>
 <form id="money"><label>Chaos<input id="m-chaos" type="number" min="0" step="any"></label><label>Exalted<input id="m-have" type="number" min="0" step="any"></label><label>Gold<input id="m-gold" type="number" min="0"></label><label title="How many Exalted you got for 1 Chaos">Exalted per Chaos<input id="m-rate" type="number" min="0.01" step="any"></label></form>
 </header>
 <p id="notice" role="status" hidden></p>
 <datalist id="names"></datalist>
 <main>
+<section id="plan" hidden><div class="head"><div><h2 id="p-title"></h2><p id="p-why" class="soft"></p></div><button id="p-refresh" class="main">Refresh prices</button></div>
+<div class="tools"><label>Items at the same time<select id="p-most"><option>1</option><option>2</option><option>3</option><option>4</option><option>5</option><option>6</option></select></label><label>Most money in one item<select id="p-share"><option value="0.5">Half</option><option value="0.667">Two thirds</option><option value="1">All of it</option></select></label><label>Gold to keep<input id="p-keep" type="number" min="0" step="1000"></label></div>
+<div id="p-total" class="order"></div><div id="p-swap"></div>
+<div class="scroll"><table id="p-table"><thead><tr><th>Item</th><th>Buy</th><th>Pay at most, each</th><th>Sell for</th><th>Take at least, each</th><th>Profit</th><th>Gold</th><th></th></tr></thead><tbody id="p-rows"></tbody></table></div>
+<p id="p-note" class="soft" style="margin-top:8px"></p><p id="p-skipped" class="soft"></p></section>
+
 <section id="find" hidden><div class="head"><div><h2>Items worth checking</h2><p id="market-info" class="soft"></p><p id="sized" class="soft"></p></div><button id="refresh" class="main">Refresh prices</button></div>
-<div class="tools"><label>Smallest gap<select id="min-gap"><option value="0.08">8%</option><option value="0.12">12%</option><option value="0.15" selected>15%</option><option value="0.2">20%</option></select></label><label>Sold per day, at least<select id="min-sold"><option value="0">Any</option><option value="500">500</option><option value="1000" selected>1,000</option><option value="3000">3,000</option></select></label><label>Sort by<select id="sort"><option value="profit">Rough profit</option><option value="gap">Biggest gap now</option><option value="steady">Steady gap, 3 days</option></select></label><label>Search<input id="search" type="search"></label></div>
-<div class="scroll"><table><thead><tr><th>Item</th><th>Buy, Exalted</th><th>Sell, Chaos</th><th>Gap now</th><th>Lowest in 3 days</th><th>Sold per day</th><th>Your result</th><th>Rough profit per round</th><th></th></tr></thead><tbody id="rows"></tbody></table></div>
-<p class="soft">These are poe.ninja daily averages, good for choosing what to look at. The live prices in game decide.</p></section>
+<div class="tools"><label>Smallest gap<select id="min-gap"><option value="0.08">8%</option><option value="0.12">12%</option><option value="0.15" selected>15%</option><option value="0.2">20%</option></select></label><label>Trades per hour, at least<select id="min-sold"><option value="0">Any</option><option value="20" selected>20</option><option value="50">50</option><option value="200">200</option></select></label><label>Way<select id="way"><option value="">Both</option><option value="exalted">Exalted to Chaos</option><option value="divine">Chaos to Divine</option></select></label><label>Sort by<select id="sort"><option value="gold">Profit per 30k gold</option><option value="profit">Rough profit</option><option value="gap">Biggest gap now</option><option value="steady">Steadiest gap</option></select></label><label>Search<input id="search" type="search"></label></div>
+<div class="scroll"><table><thead><tr><th>Item</th><th>Buy at</th><th>Sell at</th><th>Gap now</th><th>Lowest</th><th>Trades per hour</th><th>Chaos per 30k gold</th><th>Your result</th><th>Rough profit per round</th><th></th></tr></thead><tbody id="rows"></tbody></table></div>
+<p class="soft">Prices are real trades of the last 8 finished hours. Items marked "daily" only have poe.ninja's daily average. The live prices in game decide.</p></section>
 
 <section id="trade" hidden>
 <div id="drop"><b>Hold Alt in game, take a screenshot, then press Ctrl+V here</b><p class="soft" style="margin:auto">Works on every page. You can also drop a picture here or <label>choose a file<input id="file" type="file" accept="image/*"></label>.</p><p id="read" aria-live="polite"></p></div>
@@ -42,7 +48,7 @@
 <p id="g-note" class="soft" style="margin-top:8px"></p></section>
 </main>
 <dialog id="edit"><form method="dialog"><h3 id="e-title"></h3>
-<label>Item<input id="e-item" list="names" required></label><label>How<select id="e-method"><option value="exalted">With Exalted</option><option value="chaos">Chaos only</option></select></label>
+<label>Item<input id="e-item" list="names" required></label><label>How<select id="e-method"><option value="exalted">With Exalted</option><option value="chaos">Chaos only</option><option value="divine">Chaos to Divine</option></select></label>
 <div class="pair"><label>Amount<input id="e-qty" type="number" min="1" required></label><label>Gold spent<input id="e-gold" type="number" min="0" required></label><label>Paid, in Chaos<input id="e-cost" type="number" min="0" step="any" required></label><label>Sold for, in Chaos<input id="e-sold" type="number" min="0" step="any" required></label></div>
 <label>Note<input id="e-note" maxlength="200"></label>
 <div class="buttons"><button value="save" class="main">Save</button><button value="cancel" formnovalidate>Close</button></div></form></dialog>

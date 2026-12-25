@@ -6,6 +6,7 @@ import { NAMES } from './glyphs.js';
 import { toLists, outOfOrder } from './lists.js';
 import * as S from './steps.js';
 import * as G from './gold.js';
+import * as P from './plan.js';
 
 const $ = (id) => document.getElementById(id);
 const num = (x) => Math.max(0, Number(x) || 0);
@@ -15,8 +16,8 @@ const n2 = (x) => (Math.round(x * 100) / 100).toLocaleString('en-US');
 const pct = (x) => `${Math.round(x * 100)}%`;
 const signed = (x) => `${x < 0 ? '−' : '+'}${n1(Math.abs(x))}`;
 const count = (n, one) => `${n0(n)} ${one}${n === 1 ? '' : 's'}`;
-const how = (m) => (m === 'chaos' ? 'Chaos only' : 'With Exalted');
-const VIEWS = ['find', 'trade', 'trades', 'ratings', 'gold'];
+const how = (m) => ({ chaos: 'Chaos only', divine: 'Chaos to Divine' })[m] ?? 'With Exalted';
+const VIEWS = ['plan', 'find', 'trade', 'trades', 'ratings', 'gold'];
 
 /** Small element builder. Text always goes in as text, never as HTML. */
 function el(tag, props = {}, ...kids) {
@@ -58,8 +59,10 @@ const change = () => { fillAll(); save(); };
 
 /** Older data files have no rounds, lists or names yet. */
 function upgrade(s) {
-  s.gold ??= { items: [], omens: G.MEASURED.omens, regals: G.MEASURED.regals };
-  s.items ??= {}; s.lists ??= {}; s.names ??= {}; s.rounds ??= []; s.settings ??= {}; s.settings.share ??= 0.667; s.other ??= 0;
+  s.gold ??= { items: [], omens: G.MEASURED.omens, regals: G.MEASURED.regals, tests: 3 };
+  // Older data files stop at the second gold test. Add the third, unless it was typed in by hand.
+  if (!s.gold.tests) { if (!s.gold.omens.some(([, got]) => got === 33726)) s.gold.omens = [...s.gold.omens, ...G.TEST_3]; s.gold.tests = 3; }
+  s.items ??= {}; s.lists ??= {}; s.names ??= {}; s.rounds ??= []; s.settings ??= {}; s.settings.share ??= 0.667; s.settings.most ??= 4; s.settings.keep ??= 0; s.other ??= 0;
   for (const t of s.trades.filter((x) => x.status === 'buying' || x.status === 'selling')) {
     const r = { ...S.newRound(t.item, t.method === 'chaos' ? 'chaos' : 'bid', t.qty, t.startedAt ?? now()), id: t.id }, g = Math.min(t.gold, t.sold * 160);
     if (t.status === 'buying') r.bidding = { qty: t.qty, order: t.paid ?? Math.round(t.cost), pay: t.method === 'chaos' ? 'chaos' : 'exalted', at: t.startedAt ?? now() };
@@ -75,10 +78,13 @@ const feeOf = (name) => state.items[name]?.fee ?? feeFor(name);
 const capOf = (name) => {
   const own = state.items[name]?.cap; if (own) return own;
   const r = row(name), learned = learnedCap(state.trades, name);
-  return Math.min(r ? estimate(r, state.money, 0).cap : 10, learned ?? Infinity);
+  return Math.min(r?.ex ? estimate(r, state.money, 0).cap : 10, learned ?? Infinity);
 };
 const listsOf = (name) => ({ ...state.lists[name], swap: state.swap });
 const liveRate = () => swapRate(state.swap, state.money.rate);
+const rates = () => (market?.hourly ? market.hourly : { exPerChaos: market?.exPerChaos ?? state.money.rate, chaosPerDivine: 25 });
+const clock = (at) => new Date(at).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
+const COINS = { exalted: ['Exalted', 'Chaos'], divine: ['Chaos', 'Divine'] };
 
 /* Reading screenshots */
 async function pixels(file) {
@@ -145,34 +151,66 @@ addEventListener('paste', (e) => { const f = [...(e.clipboardData?.items ?? [])]
 for (const t of ['dragover', 'dragleave', 'drop']) $('drop').addEventListener(t, (e) => { e.preventDefault(); $('drop').className = t === 'dragover' ? 'over' : ''; if (t === 'drop' && e.dataTransfer.files[0]) takePicture(e.dataTransfer.files[0]); });
 $('file').onchange = (e) => { if (e.target.files[0]) takePicture(e.target.files[0]); e.target.value = ''; };
 
+/* Plan */
+function drawPlan() {
+  $('p-most').value = String(state.settings.most); $('p-share').value = String(state.settings.share); if (document.activeElement !== $('p-keep')) $('p-keep').value = state.settings.keep;
+  const skipped = Object.keys(state.items).filter((n) => state.items[n].skip);
+  $('p-skipped').replaceChildren(...(skipped.length ? ['Skipped items, press one to bring it back: ', ...skipped.map((n) => button(n, () => skip(n, false), 'link'))] : []));
+  const h = market?.hourly, clear = (title, text) => { $('p-title').textContent = title; $('p-why').textContent = text; for (const id of ['p-total', 'p-swap', 'p-rows']) $(id).replaceChildren(); $('p-table').hidden = true; $('p-note').textContent = ''; };
+  if (!h) return clear('No hourly prices yet', `Press Refresh prices.${market?.hourlyError ? ` Last time: ${market.hourlyError}.` : ''} Find items still works with the daily averages.`);
+  const m = state.money, total = m.chaos + m.have / h.exPerChaos, gold = Math.max(0, m.gold - state.settings.keep);
+  const p = P.planRound(P.ways(market.rows, feeOf, (n) => learnedCap(state.trades, n) ?? Infinity).filter((c) => P.goodEnough(c) && !state.items[c.name]?.skip), { chaos: total, gold }, h, state.settings.most, state.settings.share);
+  const have = `You have ${n0(m.chaos)} chaos, ${n0(m.have)} Exalted and ${n0(m.gold)} gold`;
+  if (!p.lines.length) return clear('Nothing fits right now', `${have}. Farm some gold first, or type your money at the top if that is not right.`);
+  $('p-title').textContent = `Next round: about ${signed(p.profit)} chaos`; $('p-table').hidden = false;
+  $('p-why').textContent = `${have}. ${gold - p.gold < 5000 ? 'Gold is what stops a bigger round.' : total - p.cost < 10 ? 'Chaos is what stops a bigger round.' : 'The number of items, or how fast they trade, stops a bigger round.'}`;
+  $('p-total').replaceChildren(...[['You put in', `${n0(p.cost)} chaos`], ['Profit', `${pct(p.profit / p.cost)}`], ['Gold for everything', n0(p.gold)], ['Chaos per 30k gold', n1((p.profit / p.gold) * P.PER)]].map(([a, b]) => el('div', {}, el('span', { textContent: a }), el('b', { textContent: b }))));
+  const s = P.firstSwap(p.lines, m.have, h), parts = Math.ceil(s.want / P.BAG_PART);
+  $('p-swap').replaceChildren(...(s.want ? [say(`First swap ${n0(s.chaos)} Chaos for ${n0(s.want)} Exalted in one order.${parts > 1 ? ` Collect it in ${parts} parts, because the bag holds about ${n0(P.BAG_PART)}.` : ''}`, 'good')] : []));
+  $('p-rows').replaceChildren(...p.lines.map((l) => {
+    const [pay, get] = COINS[l.way], lim = P.limitsFor(l, h), small = (t) => el('small', { textContent: t });
+    return el('tr', {}, el('td', { textContent: l.name }, small(how(l.way === 'exalted' ? 'exalted' : 'divine'))),
+      el('td', { textContent: `${n0(l.qty)} for ${n0(l.pay)} ${pay}` }, small(`${n2(l.pay / l.qty)} each`)), cell(`${n2(lim.pay)} ${pay}`),
+      el('td', { textContent: `${n0(l.get)} ${get}` }, small(`${n2(l.get / l.qty)} each`)), cell(`${n2(lim.get)} ${get}`),
+      el('td', { textContent: signed(l.profit), className: 'plus' }, small(`${pct(l.profit / l.cost)}, ${l.open} of ${l.hours} hours`)), cell(n0(l.gold)),
+      el('td', {}, l.way === 'exalted' ? button('Check', () => check(l.name)) : button('It sold', () => edit(null, { item: l.name, method: 'divine', qty: l.qty, cost: l.pay, sold: Math.round(l.income * 10) / 10, gold: Math.round(l.gold), note: `${l.get} Divine` })), ' ', button('Skip', () => skip(l.name, true), 'link')));
+  }));
+  $('p-note').textContent = `Prices are real trades of the last ${h.hours} hours, up to ${clock(h.until)}. Look at the live list before every order: outside the two limits the profit is under 15%, so skip it. "3 of 8 hours" tells how often the gap was open. Items without a known gold fee are left out.`;
+}
+/** Skipped items stay out of the plan until they are brought back. */
+function skip(name, on) { const o = (state.items[name] ??= {}); if (on) o.skip = true; else delete o.skip; change(); if (on) notice(`${name} stays out of the plan.`, () => { delete state.items[name].skip; }); }
+function check(name) { pick(name); drawTrade(); location.hash = 'trade'; scrollTo(0, $('answer').offsetTop - 120); }
+
 /* Find items */
 const SORTS = {
-  profit: (a, b) => b.e.profit - a.e.profit || b.r.lowGap - a.r.lowGap,
-  gap: (a, b) => b.r.gap - a.r.gap,
-  steady: (a, b) => Math.min(b.r.gap, b.r.lowGap) - Math.min(a.r.gap, a.r.lowGap),
+  gold: (a, b) => (a.c.fee === null) - (b.c.fee === null) || b.per - a.per,
+  profit: (a, b) => (b.l?.profit ?? -1) - (a.l?.profit ?? -1) || b.c.low - a.c.low,
+  gap: (a, b) => b.c.gap - a.c.gap,
+  steady: (a, b) => Math.min(b.c.gap, b.c.low) - Math.min(a.c.gap, a.c.low),
 };
 function drawFind() {
-  const mins = market ? Math.round((Date.now() - Date.parse(market.at)) / 60000) : 0;
-  $('market-info').textContent = !market ? 'Press Refresh prices to read poe.ninja.' : `${market.league}, read ${mins < 1 ? 'just now' : mins < 120 ? `${mins} minutes ago` : `${Math.round(mins / 60)} hours ago`}. ${market.checked} items checked${market.failed ? `, ${market.failed} could not be read` : ''}. New prices at most every 5 minutes.`;
-  const minGap = num($('min-gap').value), minSold = num($('min-sold').value), text = $('search').value.trim().toLowerCase(), m = { ...state.money, rate: liveRate(), chaos: state.money.chaos + state.money.have / liveRate() };
-  const list = (market?.rows ?? [])
-    .filter((r) => (text ? r.name.toLowerCase().includes(text) : Math.min(r.gap, r.lowGap) >= minGap && r.soldPerDay >= minSold))
-    .map((r) => ({ r, e: estimate(r, m, feeOf(r.name), state.settings.share) })).sort(SORTS[$('sort').value]);
+  const mins = market ? Math.round((Date.now() - Date.parse(market.at)) / 60000) : 0, h = market?.hourly, r = rates();
+  $('market-info').textContent = !market ? 'Press Refresh prices to read the prices.' : `${market.league}, read ${mins < 1 ? 'just now' : mins < 120 ? `${mins} minutes ago` : `${Math.round(mins / 60)} hours ago`}. ${h ? `The game's own trades up to ${clock(h.until)}.` : `The game's hourly trades could not be read${market.hourlyError ? ` (${market.hourlyError})` : ''}, so these are poe.ninja's daily averages.`}${market.failed ? ` ${market.failed} items could not be read.` : ''} New prices at most every 5 minutes.`;
+  const minGap = num($('min-gap').value), minSold = num($('min-sold').value), way = $('way').value, text = $('search').value.trim().toLowerCase(), chaos = (state.money.chaos + state.money.have / r.exPerChaos) * state.settings.share;
+  const list = P.ways(market?.rows ?? [], feeOf, (n) => learnedCap(state.trades, n) ?? Infinity)
+    .filter((c) => (!way || c.way === way) && (text ? c.name.toLowerCase().includes(text) : c.gap >= minGap && c.perHour >= minSold && (c.hours ? c.open / c.hours >= 0.75 : c.low >= minGap)))
+    .map((c) => { const paid = { ...c, fee: c.fee ?? 1000 }; return { c, per: P.perGold(paid, r), l: P.biggest(paid, chaos, state.money.gold, r, -1) }; }).sort(SORTS[$('sort').value]).slice(0, 150);
   $('sized').textContent = `Rough profit is worked out for ${n0(state.money.chaos)} chaos, ${n0(state.money.have)} Exalted and ${n0(state.money.gold)} gold. Paste a screenshot with your bag open to update that.`;
-  $('rows').replaceChildren(...list.map(({ r, e }) => {
-    const own = ownResult(state.trades, r.name);
-    return el('tr', {}, cell(r.name), ...[n1(r.ex), r.chaos.toFixed(2), pct(r.gap), pct(r.lowGap), n0(r.soldPerDay)].map((x) => cell(x)),
+  $('rows').replaceChildren(...list.map(({ c, per, l }) => {
+    const own = ownResult(state.trades.filter((t) => t.method === c.way), c.name), [pay, get] = COINS[c.way];
+    return el('tr', {}, el('td', { textContent: c.name }, el('small', { textContent: `${pay} to ${get}` })), cell(n2(c.buy)), cell(n2(c.sell)), cell(pct(c.gap)),
+      el('td', { textContent: pct(c.low) }, el('small', { textContent: c.hours ? `open ${c.open} of ${c.hours} hours` : 'daily' })), cell(n0(c.perHour)), c.fee === null ? cell('Fee not known', 'soft') : cell(n1(per), colour(per)),
       own ? el('td', { textContent: pct(own.pct), className: colour(own.pct) }, el('small', { textContent: count(own.trades, 'trade') })) : cell('New', 'soft'),
-      e.qty ? el('td', { textContent: signed(e.profit), className: colour(e.profit) }, el('small', { textContent: `${count(e.qty, 'item')}, ${n0(e.gold)} gold${feeOf(r.name) === null ? ', fee guessed' : ''}` })) : el('td', {}, el('small', { textContent: 'Not enough chaos or gold for one' })),
-      el('td', {}, button('Check', () => { pick(r.name); drawTrade(); location.hash = 'trade'; scrollTo(0, $('answer').offsetTop - 120); })));
+      l ? el('td', { textContent: signed(l.profit), className: colour(l.profit) }, el('small', { textContent: `${count(l.qty, 'item')}, ${n0(l.gold)} gold${c.fee === null ? ', fee guessed' : ''}` })) : el('td', {}, el('small', { textContent: P.line(c, c.cap, r) ? 'Not enough chaos or gold' : 'Trades too little for 1 Divine' })),
+      el('td', {}, c.way === 'exalted' ? button('Check', () => check(c.name)) : null));
   }));
-  if (market && !list.length) $('rows').append(el('tr', {}, el('td', { colSpan: 9, textContent: 'Nothing fits. Try a smaller gap or fewer sold per day.' })));
+  if (market && !list.length) $('rows').append(el('tr', {}, el('td', { colSpan: 10, textContent: 'Nothing fits. Try a smaller gap or fewer trades per hour.' })));
 }
 async function refresh() {
-  for (const id of ['refresh', 'g-refresh']) { $(id).disabled = true; $(id).textContent = 'Reading poe.ninja...'; }
+  for (const id of ['p-refresh', 'refresh', 'g-refresh']) { $(id).disabled = true; $(id).textContent = 'Reading prices...'; }
   try { market = (await api('/api/market', { method: 'POST' })).body; notice(); } catch (e) { notice(`Prices were not updated: ${e.message}`, null, true); }
-  for (const id of ['refresh', 'g-refresh']) { $(id).disabled = false; $(id).textContent = 'Refresh prices'; }
-  names(); drawFind(); drawTrade(); drawGold();
+  for (const id of ['p-refresh', 'refresh', 'g-refresh']) { $(id).disabled = false; $(id).textContent = 'Refresh prices'; }
+  names(); drawPlan(); drawFind(); drawTrade(); drawGold();
 }
 function names() {
   const all = new Set([...(market?.rows ?? []).map((r) => r.name), ...Object.keys(state.lists), ...state.trades.map((t) => t.item)]);
@@ -303,9 +341,9 @@ function drawTrades() {
 }
 $('fresh').onclick = () => { const old = state.start; state.start = { at: now(), chaos: state.money.chaos }; change(); notice(`Counting from now, starting with ${n0(state.money.chaos)} chaos. Older trades stay in the list and in the ratings.`, () => { state.start = old; }); };
 let editing = null;
-function edit(t) {
+function edit(t, start) {
   editing = t; $('e-title').textContent = t ? 'Edit trade' : 'Add a finished trade';
-  const v = t ?? { item: itemNow(), method: 'exalted', qty: '', cost: '', sold: '', gold: '', note: '' };
+  const v = t ?? start ?? { item: itemNow(), method: 'exalted', qty: '', cost: '', sold: '', gold: '', note: '' };
   for (const k of ['item', 'method', 'qty', 'cost', 'sold', 'gold', 'note']) $(`e-${k}`).value = v[k];
   $('edit').returnValue = ''; $('edit').showModal();
 }
@@ -380,9 +418,9 @@ $('g-add').onsubmit = (e) => {
 for (const k of ['omen', 'regal']) $(`g-${k}`).onchange = (e) => { const v = num(e.target.value); if (v) state.gold[`${k}Price`] = { perChaos: v, at: now() }; else delete state.gold[`${k}Price`]; e.target.blur(); change(); };
 
 function fillMoney() { for (const k of ['chaos', 'have', 'gold', 'rate']) if (document.activeElement !== $(`m-${k}`)) $(`m-${k}`).value = Math.round(state.money[k] * 100) / 100; }
-function fillAll() { fillMoney(); drawFind(); drawTrade(); drawTrades(); drawRatings(); drawGold(); }
+function fillAll() { fillMoney(); drawPlan(); drawFind(); drawTrade(); drawTrades(); drawRatings(); drawGold(); }
 function show() {
-  const id = VIEWS.includes(location.hash.slice(1)) ? location.hash.slice(1) : 'find';
+  const id = VIEWS.includes(location.hash.slice(1)) ? location.hash.slice(1) : 'plan';
   for (const v of VIEWS) $(v).hidden = v !== id;
   for (const a of document.querySelectorAll('nav a')) a.toggleAttribute('aria-current', a.hash === `#${id}`);
   if (id === 'trade') drawTrade();
@@ -390,9 +428,10 @@ function show() {
 for (const k of ['chaos', 'have', 'gold', 'rate']) $(`m-${k}`).onchange = (e) => { state.money[k] = num(e.target.value) || (k === 'rate' ? state.money.rate : 0); change(); };
 $('item').onchange = () => { pick(itemNow()); drawTrade(); };
 for (const k of ['cap', 'fee']) $(k).onchange = (e) => { const i = itemNow(); if (!i) return; const o = (state.items[i] ??= {}); if (e.target.value === '') delete o[k]; else o[k] = num(e.target.value); pick(i); change(); };
-$('share').onchange = (e) => { state.settings.share = Number(e.target.value); change(); };
-for (const id of ['min-gap', 'min-sold', 'sort', 'search']) $(id).oninput = drawFind;
-$('by').oninput = drawRatings; $('refresh').onclick = refresh; $('g-refresh').onclick = refresh; $('add').onclick = () => edit(null);
+for (const id of ['share', 'p-share']) $(id).onchange = (e) => { state.settings.share = Number(e.target.value); $('share').value = e.target.value; change(); };
+$('p-most').onchange = (e) => { state.settings.most = Number(e.target.value); change(); }; $('p-keep').onchange = (e) => { state.settings.keep = num(e.target.value); e.target.blur(); change(); };
+for (const id of ['min-gap', 'min-sold', 'sort', 'way', 'search']) $(id).oninput = drawFind;
+$('by').oninput = drawRatings; $('refresh').onclick = refresh; $('p-refresh').onclick = refresh; $('g-refresh').onclick = refresh; $('add').onclick = () => edit(null);
 $('money').onsubmit = (e) => e.preventDefault();
 addEventListener('hashchange', show);
 
