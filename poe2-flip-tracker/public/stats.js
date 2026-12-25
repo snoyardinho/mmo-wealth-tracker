@@ -34,3 +34,15 @@ export const sorters = {
   profit: (a, b) => b.profit - a.profit,
 };
 export const rank = (trades, by = 'returnPct') => focus(trades).sort((a, b) => b.proven - a.proven || sorters[by](a, b));
+
+/** Items that sold slowly in a big batch are capped at the biggest amount that sold quickly. */
+export function learnedCap(trades, item) {
+  const timed = trades.filter((t) => t.item === item && t.status === 'done').map((t) => ({ qty: t.qty, m: minutesOf(t) })).filter((t) => t.m !== null);
+  const slow = Math.min(...timed.filter((t) => t.m > 45).map((t) => t.qty));
+  return Number.isFinite(slow) ? Math.max(1, ...timed.filter((t) => t.m <= 45 && t.qty < slow).map((t) => t.qty)) : null;
+}
+/** Your own result with one item over all methods, or null. */
+export function ownResult(trades, item) {
+  const done = trades.filter((t) => t.item === item && t.status === 'done'), cost = done.reduce((s, t) => s + t.cost, 0);
+  return done.length && cost ? { trades: done.length, pct: done.reduce((s, t) => s + profitOf(t), 0) / cost } : null;
+}

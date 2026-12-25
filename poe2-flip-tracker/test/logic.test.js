@@ -3,43 +3,102 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
-import { calculate, estimate, askBelow, planChaos } from '../public/calc.js';
+import { estimate, askBelow, planFlip, sellPlan, swapOrder, exaltedRoom } from '../public/calc.js';
+import * as S from '../public/steps.js';
 import { feeFor } from '../public/fees.js';
-import { rank, focus } from '../public/stats.js';
+import { rank, focus, learnedCap, ownResult } from '../public/stats.js';
 import { toRow } from '../market.js';
 import { Store } from '../store.js';
 
 const seed = JSON.parse(fs.readFileSync(new URL('../seed/flips.json', import.meta.url)));
-const omen = { ex: 87, ask: 9.9, now: 9.1, rate: 12, have: 27, chaos: 111, gold: 75017, cap: 10, fee: 1000 };
+const at = new Date().toISOString(), KING = 'An Audience with the King';
+// Real lists from 2026-12-25, 04:13.
+const king = { buy: { asks: [[153, 14], [167, 9]], bids: [[136, 41]], at }, sell: { asks: [[14.33, 3], [14.5, 2], [15, 62]], bids: [[13.5, 36], [13, 73]], at }, swap: { offers: [[13, 650], [12.9, 516], [12.8, 3482]], at } };
 
-test('Omen round gives the real orders and stops at the gold limit', () => {
-  const r = calculate(omen);
-  assert.equal(r.verdict, 'go');
-  assert.deepEqual([r.ex.qty, r.ex.swapEx, r.ex.swapChaos, r.ex.sell, r.ex.quick], [5, 420, 35, 49, 45]);
-  assert.ok(r.ex.gold <= 75017);
+test('sell price stays just under the first big group', () => {
+  assert.equal(askBelow(5, 10), 49); assert.equal(askBelow(9.9, 5), 49);
+  const s = (asks, qty) => sellPlan({ asks, bids: [[1, 999]] }, qty).chaos;
+  assert.equal(s([[11.5, 2], [11.7, 10], [11.75, 148]], 10), 116);
+  assert.equal(s([[14.33, 3], [14.5, 2], [15, 62]], 7), 104);
+  assert.equal(s([[14, 3], [15, 96]], 7), 104);
+  assert.equal(s([[11, 1], [11.43, 7], [11.5, 8]], 5), 57);
+  assert.equal(s([[11.5, 172]], 5), 57);
+  assert.equal(s([[15, 301]], 3), 44);
 });
-test('sell price stays under the first seller', () => {
-  assert.equal(askBelow(5, 10), 49); assert.equal(askBelow(5, 8), 39); assert.equal(askBelow(9.9, 5), 49);
+test('never asks less than the waiting buyers pay, and copes with no sellers', () => {
+  assert.equal(sellPlan({ asks: [[5, 100]], bids: [[6, 50]] }, 4).chaos, 24);
+  assert.equal(sellPlan({ asks: [], bids: [[10, 50]] }, 4).chaos, 44);
+  assert.equal(sellPlan({ asks: [], bids: [] }, 4).chaos, 0);
 });
-test('thin gap is not a go, and no money is reported', () => {
-  assert.equal(calculate({ ex: 51, ask: 4.75, now: 4.74, rate: 12, have: 0, chaos: 999, gold: 1e7, cap: 10, fee: 180 }).verdict, 'small');
-  const r = calculate({ ...omen, gold: 100 });
-  assert.equal(r.verdict, 'short'); assert.equal(r.chaos, null);
+test('plan buys the cheap sellers right away and respects money, gold and cap', () => {
+  const o = { ...king, chaos: 160, have: 61, gold: 363229, rate: 13, fee: 1500, cap: 7, share: 0.667 }, p = planFlip(o);
+  assert.deepEqual([p.verdict, p.way, p.qty, p.limit, p.order, p.sell.chaos], ['go', 'instant', 7, 153, 1071, 104]);
+  assert.ok(planFlip({ ...o, gold: 60000 }).qty < 7);
+  assert.equal(planFlip({ ...o, gold: 100 }).verdict, 'short');
+  assert.equal(planFlip({ ...o, sell: { asks: [[11, 50]], bids: [[10, 50]] } }).verdict, 'skip');
+  assert.equal(planFlip({ ...o, buy: { asks: [], bids: [] } }).verdict, 'empty');
+  assert.equal(planFlip({ ...o, buy: { ...king.buy, asks: [[200, 5]] } }).way, 'bid');
 });
-test('chaos-only round 7 gives +1 per batch', () => {
-  const p = planChaos({ now: 4.7, ask: 5, fee: 540 }, 8);
-  assert.deepEqual([p.cost, p.sell, p.profit, p.gold], [38, 39, 1, 10560]);
+test('swap asks a bit worse than the list, so it fills at once', () => {
+  const s = swapOrder(king.swap, 13, 1010);
+  assert.ok(s.chaos >= 79 && s.chaos <= 82, `${s.chaos}`); assert.equal(s.expect, 79); assert.ok(s.want >= 1010 && s.want < 1023);
+  assert.equal(swapOrder(null, 13, 500).chaos, 40);
+  assert.equal(exaltedRoom(44, 0, 0), 57 * 20);
+});
+test('a round goes swap, buy, swap the rest, buy, sell, done', () => {
+  const m = { chaos: 160, have: 61, gold: 363229, rate: 13.6 }, r = S.newRound(KING, 'instant', 7, at);
+  let s = S.nextStep(r, m, king, 1500); assert.equal(s.kind, 'swap'); assert.ok(m.have + s.want >= 1071);
+  S.didSwap(m, 735, 56); // only part filled, like the real one
+  s = S.nextStep(r, m, king, 1500); assert.deepEqual([s.kind, s.qty, s.order], ['buy', 5, 765]);
+  S.didBuy(r, m, 5, 740, 'exalted', 1500); assert.equal(m.have, 56);
+  s = S.nextStep(r, m, king, 1500); assert.equal(s.kind, 'swap'); S.didSwap(m, s.want, s.expect);
+  s = S.nextStep(r, m, king, 1500); assert.deepEqual([s.kind, s.qty], ['buy', 2]); S.didBuy(r, m, 2, 306, 'exalted', 1500);
+  s = S.nextStep(r, m, king, 1500); assert.deepEqual([s.kind, s.chaos], ['sell', 104]);
+  const before = m.gold; S.placeSale(r, m, 7, 104, at); assert.equal(m.gold, before - 16640);
+  S.didSell(r, m, 3, 45); s = S.nextStep(r, m, king, 1500); assert.deepEqual([s.kind, s.qty, s.chaos], ['wait', 4, 59]);
+  S.didSell(r, m, 4, 59); assert.equal(S.nextStep(r, m, king, 1500).kind, 'done');
+  const t = S.toTrade(r); assert.equal(t.sold, 104); assert.equal(t.qty, 7); assert.ok(t.cost > 76 && t.cost < 83, `${t.cost}`);
+});
+test('the round stops when the cheap ones are gone, and asks for fresh lists', () => {
+  const m = { chaos: 190, have: 500, gold: 1e6, rate: 13 }, r = S.newRound(KING, 'instant', 5, at);
+  const s = S.nextStep(r, m, { ...king, buy: { ...king.buy, asks: [[145, 3], [190, 9]] } }, 1500);
+  assert.deepEqual([s.kind, s.qty, s.short], ['buy', 3, 2]);
+  assert.deepEqual(S.nextStep(r, m, { ...king, buy: { ...king.buy, asks: [[190, 9]] } }, 1500).why, 'price');
+  assert.deepEqual(S.nextStep(r, m, king, 1500, Date.now() + 7 * 60000), { kind: 'show', screen: 'buy' });
+  assert.equal(S.nextStep(r, { ...m, have: 0, gold: 9000 }, king, 1500).why, 'gold');
+});
+test('a full bag is bought in parts', () => {
+  const m = { chaos: 800, have: 0, gold: 1e7, rate: 13 }, r = S.newRound(KING, 'instant', 12, at);
+  const s = S.nextStep(r, m, king, 1500, Date.now(), 10);
+  assert.equal(s.kind, 'swap'); assert.ok(s.want <= 1013 && s.want < 12 * 153);
+  assert.equal(S.nextStep(r, m, king, 1500, Date.now(), 59).why, 'bag');
+});
+test('a bid that is cancelled loses its gold, a closed one gives the rest back', () => {
+  const m = { chaos: 10, have: 1000, gold: 50000, rate: 13 }, r = S.newRound(KING, 'bid', 5, at), step = S.nextStep(r, m, king, 1500);
+  assert.deepEqual([step.kind, step.waits, step.ratio], ['buy', true, 139]);
+  S.placeBid(r, m, step, 1500, at); assert.deepEqual([m.have, m.gold], [305, 42500]);
+  S.endBid(r, m, 0, 0, 1500, true); assert.deepEqual([m.have, m.gold, r.gold], [1000, 42500, 7500]);
+  S.placeBid(r, m, step, 1500, at); S.endBid(r, m, 2, 278, 1500, false);
+  assert.deepEqual([m.have, m.gold, r.bought], [722, 39500, 2]);
+});
+test('the bag explains what an order did', () => {
+  const before = { chaos: 189, have: 40, gold: 213929 }, swap = { kind: 'swap', want: 1010, chaos: 78 };
+  assert.deepEqual(S.guess(swap, before, { chaos: 133, exalted: 775, gold: 125729, unclear: 0 }, 1000), { got: 735, paid: 56 });
+  assert.equal(S.guess(swap, before, { chaos: 133, exalted: 775, gold: 125000, unclear: 0 }, 1000), null);
+  assert.deepEqual(S.guess({ kind: 'buy', pay: 'exalted', qty: 7, order: 1071 }, { chaos: 85, have: 1079, gold: 241069 }, { chaos: 85, exalted: 40, gold: 230569, unclear: 0 }, 1500), { got: 7, paid: 1039 });
+  assert.deepEqual(S.guess({ kind: 'wait', what: 'sell', qty: 7, chaos: 104 }, { chaos: 85, have: 40, gold: 213929 }, { chaos: 189, exalted: 40, gold: 213929, unclear: 0 }, 1500), { got: 7, paid: 104 });
 });
 test('gold fees', () => {
-  for (const [n, f] of [['Preserved Cranium', 540], ['Omen of Sinistral Necromancy', 1000], ['Perfect Orb of Augmentation', 180], ["Tzamoto's Soul Core of Ferocity", 1000], ["Fenumus' Rune of Agony", 1000], ['Soul Core of Jiquani', 850], ['Perfect Iron Rune', 1500], ['Something New', null]]) assert.equal(feeFor(n), f, n);
+  for (const [n, f] of [['Preserved Cranium', 540], ['Omen of Sinistral Necromancy', 1000], ['Perfect Orb of Augmentation', 180], ["Tzamoto's Soul Core of Ferocity", 1000], ["Fenumus' Rune of Agony", 1000], ['Soul Core of Jiquani', 850], ['Perfect Iron Rune', 1500], [KING, 1500], ['Something New', null]]) assert.equal(feeFor(n), f, n);
 });
-test('seeded rounds add up and rank by profit percent, proven items first', () => {
-  assert.equal(focus(seed.trades).reduce((s, g) => s + g.profit, 0), 108.5);
-  const [a, b, c] = rank(seed.trades);
-  assert.deepEqual([a.method, a.trades, a.profit, a.perTrade], ['exalted', 6, 75, 12.5]);
-  assert.equal(Math.round(a.returnPct * 100), 35);
-  assert.deepEqual([b.item, b.trades, b.profit, b.proven], ['Omen of Sinistral Necromancy', 1, 24.5, false]);
-  assert.deepEqual([c.method, c.trades, c.profit, c.proven], ['chaos', 2, 9, false]);
+test('ratings rank by profit percent, proven items first', () => {
+  const [a, b, c, d] = rank(seed.trades);
+  assert.deepEqual([a.item, a.method, a.trades, Math.round(a.returnPct * 100), a.proven], ['Preserved Cranium', 'exalted', 6, 35, true]);
+  assert.deepEqual([b.item, b.trades, Math.round(b.returnPct * 100), b.proven], [KING, 1, 36, false]);
+  assert.deepEqual([c.item, c.trades, Math.round(c.returnPct * 100)], ['Omen of Sinistral Necromancy', 2, 24]);
+  assert.deepEqual([d.method, d.trades, d.profit], ['chaos', 2, 9]);
+  assert.equal(learnedCap(seed.trades, 'Preserved Cranium'), 10); assert.equal(learnedCap(seed.trades, KING), null);
+  assert.equal(ownResult(seed.trades, 'Nothing'), null);
 });
 test('cancelled orders cost gold but not profit', () => {
   const [g] = focus([{ item: 'A', method: 'chaos', status: 'cancelled', gold: 5000, cost: 10, sold: 12 }]);
