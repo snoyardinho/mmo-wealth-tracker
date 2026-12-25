@@ -8,7 +8,7 @@ const exact = {
   'Greater Exalted Orb': 360, 'Perfect Exalted Orb': 1000, 'Greater Chaos Orb': 500, 'Perfect Chaos Orb': 1500,
   'Vaal Orb': 160, 'Orb of Alchemy': 200, 'Orb of Chance': 1000, 'Orb of Annulment': 1000,
   "Artificer's Orb": 1000, 'Fracturing Orb': 1000, "Hinekora's Lock": 6000, 'Mirror of Kalandra': 25000,
-  'Cryptic Key': 2500, 'Core Destabiliser': 250, "Lesser Jeweller's Orb": 200, "Greater Jeweller's Orb": 600, "Perfect Jeweller's Orb": 1000,
+  'Cryptic Key': 2500, 'Twilight Reliquary Key': 1000, 'Origin Cradle': 1000, 'Core Destabiliser': 250, "Lesser Jeweller's Orb": 200, "Greater Jeweller's Orb": 600, "Perfect Jeweller's Orb": 1000,
   "Armourer's Scrap": 250, "Blacksmith's Whetstone": 500, "Arcanist's Etcher": 500, "Glassblower's Bauble": 750, "Gemcutter's Prism": 1000,
   'Breach Splinter': 3, Breachstone: 1500, 'Altered Collarbone': 1500, 'Masterwork Rune': 1500,
   'Omen of Corruption': 450, 'Omen of Amelioration': 450, 'Omen of Sinistral Exaltation': 450, 'Omen of Dextral Exaltation': 450,
